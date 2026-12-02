@@ -1,0 +1,23 @@
+import { Router } from 'express';
+import type { AuthController } from '../controllers/AuthController.js';
+import type { RequestHandler } from 'express';
+
+export const createAuthRoutes = (
+  authController: AuthController,
+  authenticate: RequestHandler
+): Router => {
+  const router = Router();
+
+  router.post('/register', authController.register);
+  router.post('/login', authController.login);
+
+  router.get('/me', authenticate, (req, res) => {
+    res.status(200).json({
+      success: true,
+      message: 'Authenticated user details',
+      data: res.locals.user,
+    });
+  });
+
+  return router;
+};
