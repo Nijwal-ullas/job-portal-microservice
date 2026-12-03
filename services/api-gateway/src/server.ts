@@ -26,9 +26,17 @@ app.use(
 );
 
 app.use(
-  '/api/profiles',
+  '/api/worker-profiles',
   createProxyMiddleware({
     target: `${PROFILE_SERVICE_URL}/worker-profiles`,
+    changeOrigin: true,
+  })
+);
+
+app.use(
+  '/api/recruiter-profiles',
+  createProxyMiddleware({
+    target: `${PROFILE_SERVICE_URL}/recruiter-profiles`,
     changeOrigin: true,
   })
 );

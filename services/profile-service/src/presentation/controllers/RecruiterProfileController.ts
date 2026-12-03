@@ -1,0 +1,74 @@
+import type { Request, Response } from 'express';
+import type { CreateRecruiterProfile } from '../../application/use-cases/CreateRecruiterProfile.js';
+import type { GetRecruiterProfile } from '../../application/use-cases/GetRecruiterProfile.js';
+import type { UpdateRecruiterProfile } from '../../application/use-cases/UpdateRecruiterProfile.js';
+
+export class RecruiterProfileController {
+  constructor(
+    private readonly createRecruiterProfile: CreateRecruiterProfile,
+    private readonly getRecruiterProfile: GetRecruiterProfile,
+    private readonly updateRecruiterProfile: UpdateRecruiterProfile
+  ) {}
+
+  create = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = res.locals.user.userId;
+
+      const profile = await this.createRecruiterProfile.execute({
+        ...req.body,
+        userId,
+      });
+
+      res.status(201).json({
+        success: true,
+        message: 'Recruiter profile created successfully',
+        data: profile,
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Something went wrong',
+      });
+    }
+  };
+
+  get = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = res.locals.user.userId;
+
+      const profile = await this.getRecruiterProfile.execute(userId);
+
+      res.status(200).json({
+        success: true,
+        data: profile,
+      });
+    } catch (error) {
+      res.status(404).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Something went wrong',
+      });
+    }
+  };
+
+  update = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = res.locals.user.userId;
+
+      const profile = await this.updateRecruiterProfile.execute({
+        ...req.body,
+        userId,
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Recruiter profile updated successfully',
+        data: profile,
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Something went wrong',
+      });
+    }
+  };
+}

@@ -1,4 +1,4 @@
-export type RecruiterApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECT';
+export type RecruiterApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 interface RecruiterProfileProps {
   id: string;

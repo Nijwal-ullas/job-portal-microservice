@@ -3,13 +3,19 @@ import dotenv from 'dotenv';
 
 import { connectDatabase } from './infrastructure/database/connection.js';
 import { MongoWorkerProfileRepository } from './infrastructure/repositories/MongoWorkerProfileRepository.js';
+import { MongoRecruiterProfileRepository } from './infrastructure/repositories/MongoRecruiterProfileRepository.js';
 
 import { CreateWorkerProfile } from './application/use-cases/CreateWorkerProfile.js';
 import { GetWorkerProfile } from './application/use-cases/GetWorkerProfile.js';
 import { UpdateWorkerProfile } from './application/use-cases/UpdateWorkerProfile.js';
+import { CreateRecruiterProfile } from './application/use-cases/CreateRecruiterProfile.js';
+import { GetRecruiterProfile } from './application/use-cases/GetRecruiterProfile.js';
+import { UpdateRecruiterProfile } from './application/use-cases/UpdateRecruiterProfile.js';
 
 import { WorkerProfileController } from './presentation/controllers/WorkerProfileController.js';
+import { RecruiterProfileController } from './presentation/controllers/RecruiterProfileController.js';
 import { createWorkerProfileRoutes } from './presentation/routes/WorkerProfileRoutes.js';
+import { createRecruiterProfileRoutes } from './presentation/routes/RecruiterProfileRoutes.js';
 import { authenticate } from './presentation/middlewares/authenticate.js';
 
 dotenv.config();
@@ -34,6 +40,25 @@ const workerProfileController = new WorkerProfileController(
 );
 
 app.use('/worker-profiles', createWorkerProfileRoutes(workerProfileController, authenticate));
+
+const recruiterProfileRepository = new MongoRecruiterProfileRepository();
+
+const createRecruiterProfile = new CreateRecruiterProfile(recruiterProfileRepository);
+
+const getRecruiterProfile = new GetRecruiterProfile(recruiterProfileRepository);
+
+const updateRecruiterProfile = new UpdateRecruiterProfile(recruiterProfileRepository);
+
+const recruiterProfileController = new RecruiterProfileController(
+  createRecruiterProfile,
+  getRecruiterProfile,
+  updateRecruiterProfile
+);
+
+app.use(
+  '/recruiter-profiles',
+  createRecruiterProfileRoutes(recruiterProfileController, authenticate)
+);
 
 app.get('/health', (req, res) => {
   res.status(200).json({
