@@ -7,10 +7,10 @@ dotenv.config();
 
 const app = express();
 
-const PORT = Number(process.env.PORT) || 4015;
-const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://localhost:4013';
-
+const PORT = Number(process.env.PORT) || 4010;
+const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://localhost:4015';
 const PROFILE_SERVICE_URL = process.env.PROFILE_SERVICE_URL || 'http://localhost:4020';
+const JOB_SERVICE_URL = process.env.JOB_SERVICE_URL || 'http://localhost:4025';
 
 app.use('/api/auth/me', authenticate);
 
@@ -37,6 +37,14 @@ app.use(
   '/api/recruiter-profiles',
   createProxyMiddleware({
     target: `${PROFILE_SERVICE_URL}/recruiter-profiles`,
+    changeOrigin: true,
+  })
+);
+
+app.use(
+  '/api/jobs',
+  createProxyMiddleware({
+    target: `${JOB_SERVICE_URL}/jobs`,
     changeOrigin: true,
   })
 );

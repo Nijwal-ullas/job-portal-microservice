@@ -1,0 +1,59 @@
+import express from 'express';
+import dotenv from 'dotenv';
+
+import { connectDatabase } from './infrastructure/database/connection.js';
+import { MongoJobRepository } from './infrastructure/repositories/MongoJobRepository.js';
+
+import { CreateJob } from './application/use-cases/CreateJob.js';
+import { GetJobById } from './application/use-cases/GetJobById.js';
+import { GetAllJobs } from './application/use-cases/GetAllJobs.js';
+import { GetRecruiterJobs } from './application/use-cases/GetRecruiterJobs.js';
+import { UpdateJob } from './application/use-cases/UpdateJob.js';
+import { ChangeJobStatus } from './application/use-cases/ChangeJobStatus.js';
+import { DeleteJob } from './application/use-cases/DeleteJob.js';
+
+import { JobController } from './presentation/controllers/JobController.js';
+import { authenticate } from './presentation/middlewares/authenticate.js';
+import { createJobRoutes } from './presentation/routes/JobRoutes.js';
+
+dotenv.config();
+
+const app = express();
+
+app.use(express.json());
+
+const jobRepository = new MongoJobRepository();
+
+const createJob = new CreateJob(jobRepository);
+const getJobById = new GetJobById(jobRepository);
+const getAllJobs = new GetAllJobs(jobRepository);
+const getRecruiterJobs = new GetRecruiterJobs(jobRepository);
+const updateJob = new UpdateJob(jobRepository);
+const changeJobStatus = new ChangeJobStatus(jobRepository);
+const deleteJob = new DeleteJob(jobRepository);
+
+const jobController = new JobController(
+  createJob,
+  getJobById,
+  getAllJobs,
+  getRecruiterJobs,
+  updateJob,
+  changeJobStatus,
+  deleteJob
+);
+
+const jobRoutes = createJobRoutes(jobController, authenticate);
+
+app.use('/jobs', jobRoutes);
+
+const PORT = process.env.PORT || 4014;
+
+const startServer = async (): Promise<void> => {
+  await connectDatabase();
+
+  app.listen(PORT, () => {
+    console.log(`Job Service running on port ${PORT}`);
+  });
+};
+
+startServer();

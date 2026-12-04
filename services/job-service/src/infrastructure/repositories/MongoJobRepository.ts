@@ -1,0 +1,94 @@
+import { Job } from '../../domain/entities/Job.js';
+import type { JobRepository } from '../../domain/repositories/JobRepository.js';
+import { JobModel } from '../database/JobModel.js';
+
+export class MongoJobRepository implements JobRepository {
+  private toDomain(doc: InstanceType<typeof JobModel>): Job {
+    return Job.create({
+      id: doc._id.toString(),
+      recruiterId: doc.recruiterId,
+      title: doc.title,
+      description: doc.description,
+      location: doc.location,
+      employmentType: doc.employmentType,
+      workMode: doc.workMode,
+      experienceMin: doc.experienceMin,
+      experienceMax: doc.experienceMax,
+      salaryMin: doc.salaryMin,
+      salaryMax: doc.salaryMax,
+      skills: doc.skills,
+      openings: doc.openings,
+      status: doc.status,
+    });
+  }
+
+  async save(job: Job): Promise<Job> {
+    const doc = await JobModel.create({
+      recruiterId: job.recruiterId,
+      title: job.title,
+      description: job.description,
+      location: job.location,
+      employmentType: job.employmentType,
+      workMode: job.workMode,
+      experienceMin: job.experienceMin,
+      experienceMax: job.experienceMax,
+      salaryMin: job.salaryMin,
+      salaryMax: job.salaryMax,
+      skills: job.skills,
+      openings: job.openings,
+      status: job.status,
+    });
+
+    return this.toDomain(doc);
+  }
+
+  async findById(id: string): Promise<Job | null> {
+    const doc = await JobModel.findById(id);
+
+    return doc ? this.toDomain(doc) : null;
+  }
+
+  async findAll(): Promise<Job[]> {
+    const docs = await JobModel.find();
+
+    return docs.map((doc) => this.toDomain(doc));
+  }
+
+  async findByRecruiterId(recruiterId: string): Promise<Job[]> {
+    const docs = await JobModel.find({ recruiterId });
+
+    return docs.map((doc) => this.toDomain(doc));
+  }
+
+  async update(job: Job): Promise<Job> {
+    const doc = await JobModel.findByIdAndUpdate(
+      job.id,
+      {
+        recruiterId: job.recruiterId,
+        title: job.title,
+        description: job.description,
+        location: job.location,
+        employmentType: job.employmentType,
+        workMode: job.workMode,
+        experienceMin: job.experienceMin,
+        experienceMax: job.experienceMax,
+        salaryMin: job.salaryMin,
+        salaryMax: job.salaryMax,
+        skills: job.skills,
+        openings: job.openings,
+        status: job.status,
+      },
+      { new: true, runValidators: true }
+    );
+
+    if (!doc) {
+      throw new Error('Job not found');
+    }
+
+    return this.toDomain(doc);
+  }
+
+  async delete(id: string): Promise<void> {
+    await JobModel.findByIdAndDelete(id);
+  }
+}
