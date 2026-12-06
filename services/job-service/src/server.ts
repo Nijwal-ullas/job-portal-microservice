@@ -46,7 +46,7 @@ const jobRoutes = createJobRoutes(jobController, authenticate);
 
 app.use('/jobs', jobRoutes);
 
-const PORT = process.env.PORT || 4014;
+const PORT = process.env.PORT || 4025;
 
 const startServer = async (): Promise<void> => {
   await connectDatabase();

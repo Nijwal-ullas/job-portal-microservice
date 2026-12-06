@@ -11,6 +11,7 @@ const PORT = Number(process.env.PORT) || 4010;
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://localhost:4015';
 const PROFILE_SERVICE_URL = process.env.PROFILE_SERVICE_URL || 'http://localhost:4020';
 const JOB_SERVICE_URL = process.env.JOB_SERVICE_URL || 'http://localhost:4025';
+const APPLICATION_URL = process.env.APPLICATION_URL || 'http://localhost:4030';
 
 app.use('/api/auth/me', authenticate);
 
@@ -45,6 +46,14 @@ app.use(
   '/api/jobs',
   createProxyMiddleware({
     target: `${JOB_SERVICE_URL}/jobs`,
+    changeOrigin: true,
+  })
+);
+
+app.use(
+  '/api/applications',
+  createProxyMiddleware({
+    target: `${APPLICATION_URL}/applications`,
     changeOrigin: true,
   })
 );
