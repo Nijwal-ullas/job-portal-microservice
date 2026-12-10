@@ -15,5 +15,7 @@ export const createRecruiterProfileRoutes = (
 
   router.patch('/me', authenticate, authorizeRole('RECRUITER'), controller.update);
 
+  router.get('/public/:userId', authenticate, controller.getPublicProfile);
+
   return router;
 };

@@ -7,5 +7,7 @@ export interface RecruiterProfileRepository {
 
   findById(id: string): Promise<RecruiterProfile | null>;
 
+  findAll(): Promise<RecruiterProfile[]>;
+
   update(profile: RecruiterProfile): Promise<RecruiterProfile>;
 }

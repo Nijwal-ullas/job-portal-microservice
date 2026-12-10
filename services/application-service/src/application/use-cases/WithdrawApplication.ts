@@ -1,5 +1,6 @@
 import { Application } from '../../domain/entities/Application.js';
 import type { ApplicationRepository } from '../../domain/repositories/ApplicationRepository.js';
+import { ApplicationError } from '../errors/ApplicationError.js';
 
 interface WithdrawApplicationInput {
   applicationId: string;
@@ -13,19 +14,19 @@ export class WithdrawApplication {
     const application = await this.applicationRepository.findById(input.applicationId);
 
     if (!application) {
-      throw new Error('Application not found');
+      throw new ApplicationError('Application not found', 404);
     }
 
     if (application.workerId !== input.workerId) {
-      throw new Error('You are not authorized to withdraw this application');
+      throw new ApplicationError('You are not authorized to withdraw this application', 403);
     }
 
     if (application.status === 'WITHDRAWN') {
-      throw new Error('Application is already withdrawn');
+      throw new ApplicationError('Application is already withdrawn', 409);
     }
 
     if (application.status === 'SELECTED') {
-      throw new Error('A selected application cannot be withdrawn');
+      throw new ApplicationError('A selected application cannot be withdrawn', 409);
     }
 
     const updatedApplication = Application.create({
@@ -38,6 +39,6 @@ export class WithdrawApplication {
       status: 'WITHDRAWN',
     });
 
-    return await this.applicationRepository.update(updatedApplication);
+    return this.applicationRepository.update(updatedApplication);
   }
 }

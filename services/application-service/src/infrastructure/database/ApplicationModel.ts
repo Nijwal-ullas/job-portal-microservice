@@ -41,8 +41,6 @@ const applicationSchema = new Schema<ApplicationDocument>(
   }
 );
 
-applicationSchema.index({ jobId: 1, workerId: 1 }, { unique: true });
-
 export const ApplicationModel = mongoose.model<ApplicationDocument>(
   'Application',
   applicationSchema

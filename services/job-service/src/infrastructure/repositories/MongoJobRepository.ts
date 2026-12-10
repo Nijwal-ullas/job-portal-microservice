@@ -49,7 +49,7 @@ export class MongoJobRepository implements JobRepository {
   }
 
   async findAll(): Promise<Job[]> {
-    const docs = await JobModel.find();
+    const docs = await JobModel.find({ status: 'PUBLISHED' });
 
     return docs.map((doc) => this.toDomain(doc));
   }

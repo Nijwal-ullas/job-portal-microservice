@@ -32,7 +32,6 @@ export class UpdateWorkerProfile {
       location: input.location ?? existingProfile.location,
       bio: input.bio ?? existingProfile.bio,
       resumeUrl: input.resumeUrl ?? existingProfile.resumeUrl,
-      approvalStatus: existingProfile.approvalStatus,
     });
 
     return this.workerProfileRepository.update(updatedProfile);

@@ -2,6 +2,7 @@
   "name": "job-portal",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",

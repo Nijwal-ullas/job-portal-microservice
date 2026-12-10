@@ -13,7 +13,6 @@ export class MongoWorkerProfileRepository implements WorkerProfileRepository {
     location: string;
     bio: string;
     resumeUrl?: string;
-    approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
   }): WorkerProfile {
     return WorkerProfile.create({
       id: document.id,
@@ -25,7 +24,6 @@ export class MongoWorkerProfileRepository implements WorkerProfileRepository {
       location: document.location,
       bio: document.bio,
       resumeUrl: document.resumeUrl,
-      approvalStatus: document.approvalStatus,
     });
   }
 
@@ -39,7 +37,6 @@ export class MongoWorkerProfileRepository implements WorkerProfileRepository {
       location: profile.location,
       bio: profile.bio,
       resumeUrl: profile.resumeUrl,
-      approvalStatus: profile.approvalStatus,
     });
 
     return this.toDomain(savedProfile);
@@ -73,7 +70,6 @@ export class MongoWorkerProfileRepository implements WorkerProfileRepository {
         location: profile.location,
         bio: profile.bio,
         resumeUrl: profile.resumeUrl,
-        approvalStatus: profile.approvalStatus,
       },
       { new: true, runValidators: true }
     );

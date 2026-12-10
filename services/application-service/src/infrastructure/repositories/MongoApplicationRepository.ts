@@ -61,6 +61,7 @@ export class MongoApplicationRepository implements ApplicationRepository {
     const document = await ApplicationModel.findOne({
       workerId,
       jobId,
+      status: { $ne: 'WITHDRAWN' },
     });
 
     if (!document) {

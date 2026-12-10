@@ -16,6 +16,7 @@ import { GetApplicationById } from './application/use-cases/GetApplicationById.j
 import { ApplicationController } from './presentation/controllers/ApplicationController.js';
 import { authenticate } from './presentation/middlewares/authMiddleware.js';
 import { createApplicationRoutes } from './presentation/routes/ApplicationRoutes.js';
+import { errorHandler } from './presentation/middlewares/errorHandler.js';
 
 dotenv.config();
 
@@ -48,6 +49,8 @@ const applicationController = new ApplicationController(
 const applicationRoutes = createApplicationRoutes(applicationController, authenticate);
 
 app.use('/applications', applicationRoutes);
+
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 4030;
 

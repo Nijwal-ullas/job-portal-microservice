@@ -10,6 +10,8 @@ export const createAuthRoutes = (
 
   router.post('/register', authController.register);
   router.post('/login', authController.login);
+  router.post('/refresh', authController.refresh);
+  router.post('/logout', authController.logout);
 
   router.get('/me', authenticate, (req, res) => {
     res.status(200).json({

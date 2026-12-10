@@ -62,6 +62,14 @@ export class MongoRecruiterProfileRepository implements RecruiterProfileReposito
     return this.toDomain(updatedProfile);
   }
 
+  async findAll(): Promise<RecruiterProfile[]> {
+    const profiles = await RecruiterProfileModel.find().sort({
+      createdAt: -1,
+    });
+
+    return profiles.map((profile) => this.toDomain(profile));
+  }
+
   private toDomain(profile: typeof RecruiterProfileModel.prototype): RecruiterProfile {
     return RecruiterProfile.create({
       id: profile.id,

@@ -9,7 +9,6 @@ export interface WorkerProfileDocument extends Document {
   location: string;
   bio: string;
   resumeUrl?: string;
-  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
 }
 
 const workerProfileSchema = new Schema<WorkerProfileDocument>(
@@ -47,11 +46,6 @@ const workerProfileSchema = new Schema<WorkerProfileDocument>(
     },
     resumeUrl: {
       type: String,
-    },
-    approvalStatus: {
-      type: String,
-      enum: ['PENDING', 'APPROVED', 'REJECTED'],
-      default: 'PENDING',
     },
   },
   { timestamps: true }

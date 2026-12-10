@@ -25,7 +25,6 @@ export class CreateWorkerProfile {
     const profile = WorkerProfile.create({
       id: crypto.randomUUID(),
       ...input,
-      approvalStatus: 'PENDING',
     });
 
     return this.workerProfileRepository.save(profile);

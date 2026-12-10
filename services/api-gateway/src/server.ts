@@ -7,6 +7,22 @@ dotenv.config();
 
 const app = express();
 
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', 'http://localhost:5173');
+
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+
+  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+
+  res.header('Access-Control-Allow-Credentials', 'true');
+
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(204);
+  }
+
+  next();
+});
+
 const PORT = Number(process.env.PORT) || 4010;
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://localhost:4015';
 const PROFILE_SERVICE_URL = process.env.PROFILE_SERVICE_URL || 'http://localhost:4020';
@@ -38,6 +54,14 @@ app.use(
   '/api/recruiter-profiles',
   createProxyMiddleware({
     target: `${PROFILE_SERVICE_URL}/recruiter-profiles`,
+    changeOrigin: true,
+  })
+);
+
+app.use(
+  '/api/admin',
+  createProxyMiddleware({
+    target: `${PROFILE_SERVICE_URL}/admin`,
     changeOrigin: true,
   })
 );

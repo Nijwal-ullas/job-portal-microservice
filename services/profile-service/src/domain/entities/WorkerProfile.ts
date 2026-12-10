@@ -1,5 +1,3 @@
-export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
-
 interface WorkerProfileProps {
   id: string;
   userId: string;
@@ -10,7 +8,6 @@ interface WorkerProfileProps {
   location: string;
   bio: string;
   resumeUrl?: string;
-  approvalStatus: ApprovalStatus;
 }
 
 export class WorkerProfile {
@@ -71,9 +68,5 @@ export class WorkerProfile {
 
   get resumeUrl(): string | undefined {
     return this.props.resumeUrl;
-  }
-
-  get approvalStatus(): ApprovalStatus {
-    return this.props.approvalStatus;
   }
 }

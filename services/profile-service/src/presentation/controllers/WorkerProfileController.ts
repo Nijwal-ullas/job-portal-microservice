@@ -3,13 +3,30 @@ import type { Request, Response } from 'express';
 import { CreateWorkerProfile } from '../../application/use-cases/CreateWorkerProfile.js';
 import { GetWorkerProfile } from '../../application/use-cases/GetWorkerProfile.js';
 import { UpdateWorkerProfile } from '../../application/use-cases/UpdateWorkerProfile.js';
+import type { WorkerProfile } from '../../domain/entities/WorkerProfile.js';
+import type { UploadWorkerResume } from '../../application/use-cases/UploadWorkerResume.js';
 
 export class WorkerProfileController {
   constructor(
     private readonly createWorkerProfile: CreateWorkerProfile,
     private readonly getWorkerProfile: GetWorkerProfile,
-    private readonly updateWorkerProfile: UpdateWorkerProfile
+    private readonly updateWorkerProfile: UpdateWorkerProfile,
+    private readonly uploadWorkerResume: UploadWorkerResume
   ) {}
+
+  private toResponse(profile: WorkerProfile) {
+    return {
+      id: profile.id,
+      userId: profile.userId,
+      professionalTitle: profile.professionalTitle,
+      skills: profile.skills,
+      experience: profile.experience,
+      education: profile.education,
+      location: profile.location,
+      bio: profile.bio,
+      resumeUrl: profile.resumeUrl,
+    };
+  }
 
   create = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -23,7 +40,7 @@ export class WorkerProfileController {
       res.status(201).json({
         success: true,
         message: 'Worker profile created successfully',
-        data: profile,
+        data: this.toResponse(profile),
       });
     } catch (error) {
       res.status(400).json({
@@ -41,7 +58,7 @@ export class WorkerProfileController {
 
       res.status(200).json({
         success: true,
-        data: profile,
+        data: this.toResponse(profile),
       });
     } catch (error) {
       res.status(404).json({
@@ -63,10 +80,78 @@ export class WorkerProfileController {
       res.status(200).json({
         success: true,
         message: 'Worker profile updated successfully',
-        data: profile,
+        data: this.toResponse(profile),
       });
     } catch (error) {
       res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Something went wrong',
+      });
+    }
+  };
+
+  uploadResume = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = res.locals.user.userId;
+
+      if (!req.file) {
+        res.status(400).json({
+          success: false,
+          message: 'Please select a PDF resume',
+        });
+        return;
+      }
+
+      const fileSignature = req.file.buffer.subarray(0, 5).toString('ascii');
+
+      if (fileSignature !== '%PDF-') {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid PDF file',
+        });
+        return;
+      }
+
+      const profile = await this.uploadWorkerResume.execute({
+        userId,
+        fileBuffer: req.file.buffer,
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Resume uploaded successfully',
+        data: this.toResponse(profile),
+      });
+    } catch (error) {
+      console.error('Resume upload controller error:', error);
+
+      res.status(500).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Resume upload failed',
+      });
+    }
+  };
+
+  getByUserId = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = res.locals.user.userId;
+
+      if (!userId) {
+        res.status(400).json({
+          success: false,
+          message: 'Worker user ID is required',
+        });
+        return;
+      }
+
+      const profile = await this.getWorkerProfile.execute(userId);
+
+      res.status(200).json({
+        success: true,
+        data: this.toResponse(profile),
+      });
+    } catch (error) {
+      res.status(404).json({
         success: false,
         message: error instanceof Error ? error.message : 'Something went wrong',
       });

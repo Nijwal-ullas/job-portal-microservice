@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { connectDatabase } from './infrastructure/database/connection.js';
 import { MongoWorkerProfileRepository } from './infrastructure/repositories/MongoWorkerProfileRepository.js';
 import { MongoRecruiterProfileRepository } from './infrastructure/repositories/MongoRecruiterProfileRepository.js';
+import { CloudinaryResumeStorage } from './infrastructure/storage/CloudinaryResumeStorage.js';
 
 import { CreateWorkerProfile } from './application/use-cases/CreateWorkerProfile.js';
 import { GetWorkerProfile } from './application/use-cases/GetWorkerProfile.js';
@@ -11,17 +12,22 @@ import { UpdateWorkerProfile } from './application/use-cases/UpdateWorkerProfile
 import { CreateRecruiterProfile } from './application/use-cases/CreateRecruiterProfile.js';
 import { GetRecruiterProfile } from './application/use-cases/GetRecruiterProfile.js';
 import { UpdateRecruiterProfile } from './application/use-cases/UpdateRecruiterProfile.js';
+import { GetPublicRecruiterProfile } from './application/use-cases/GetPublicRecruiterProfile.js';
+import { UploadWorkerResume } from './application/use-cases/UploadWorkerResume.js';
+import { GetAllRecruiterProfiles } from './application/use-cases/GetAllRecruiterProfiles.js';
 
 import { WorkerProfileController } from './presentation/controllers/WorkerProfileController.js';
 import { RecruiterProfileController } from './presentation/controllers/RecruiterProfileController.js';
 import { createWorkerProfileRoutes } from './presentation/routes/WorkerProfileRoutes.js';
 import { createRecruiterProfileRoutes } from './presentation/routes/RecruiterProfileRoutes.js';
 import { authenticate } from './presentation/middlewares/authenticate.js';
+import { AdminProfileController } from './presentation/controllers/AdminProfileController.js';
+import { createAdminProfileRoutes } from './presentation/routes/AdminProfileRoutes.js';
 
 dotenv.config();
 
 const app = express();
-const PORT = Number(process.env.PORT) || 4013;
+const PORT = Number(process.env.PORT) || 4020;
 
 app.use(express.json());
 
@@ -33,10 +39,15 @@ const getWorkerProfile = new GetWorkerProfile(workerProfileRepository);
 
 const updateWorkerProfile = new UpdateWorkerProfile(workerProfileRepository);
 
+const resumeStorage = new CloudinaryResumeStorage();
+
+const uploadWorkerResume = new UploadWorkerResume(workerProfileRepository, resumeStorage);
+
 const workerProfileController = new WorkerProfileController(
   createWorkerProfile,
   getWorkerProfile,
-  updateWorkerProfile
+  updateWorkerProfile,
+  uploadWorkerResume
 );
 
 app.use('/worker-profiles', createWorkerProfileRoutes(workerProfileController, authenticate));
@@ -49,16 +60,25 @@ const getRecruiterProfile = new GetRecruiterProfile(recruiterProfileRepository);
 
 const updateRecruiterProfile = new UpdateRecruiterProfile(recruiterProfileRepository);
 
+const getPublicRecruiterProfile = new GetPublicRecruiterProfile(recruiterProfileRepository);
+
 const recruiterProfileController = new RecruiterProfileController(
   createRecruiterProfile,
   getRecruiterProfile,
-  updateRecruiterProfile
+  updateRecruiterProfile,
+  getPublicRecruiterProfile
 );
 
 app.use(
   '/recruiter-profiles',
   createRecruiterProfileRoutes(recruiterProfileController, authenticate)
 );
+
+const getAllRecruiterProfiles = new GetAllRecruiterProfiles(recruiterProfileRepository);
+
+const adminProfileController = new AdminProfileController(getAllRecruiterProfiles);
+
+app.use('/admin', createAdminProfileRoutes(adminProfileController, authenticate));
 
 app.get('/health', (req, res) => {
   res.status(200).json({

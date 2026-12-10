@@ -42,7 +42,7 @@ export class ApplyForJob {
       input.jobId
     );
 
-    if (existingApplication) {
+    if (existingApplication && existingApplication.status !== 'WITHDRAWN') {
       throw new Error('You have already applied for this job');
     }
 
