@@ -31,6 +31,10 @@ export class LoginUser {
       throw new Error('Invalid email or password');
     }
 
+    if (user.accountStatus === 'SUSPENDED') {
+      throw new Error('Your account has been suspended. Please contact the administrator.');
+    }
+
     const accessToken = this.tokenService.generateAccessToken({
       userId: user.id,
       email: user.email,

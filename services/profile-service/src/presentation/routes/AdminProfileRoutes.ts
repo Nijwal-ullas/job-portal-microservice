@@ -11,5 +11,12 @@ export const createAdminProfileRoutes = (
 
   router.get('/recruiters', authenticate, authorizeRole('ADMIN'), controller.getAllRecruiters);
 
+  router.patch(
+    '/recruiters/:id/approval',
+    authenticate,
+    authorizeRole('ADMIN'),
+    controller.updateRecruiterApproval
+  );
+
   return router;
 };

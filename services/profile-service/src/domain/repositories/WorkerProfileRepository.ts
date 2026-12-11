@@ -7,5 +7,7 @@ export interface WorkerProfileRepository {
 
   findById(id: string): Promise<WorkerProfile | null>;
 
+  findAll(): Promise<WorkerProfile[]>;
+
   update(profile: WorkerProfile): Promise<WorkerProfile>;
 }

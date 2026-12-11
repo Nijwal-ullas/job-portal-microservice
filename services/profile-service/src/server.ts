@@ -15,6 +15,7 @@ import { UpdateRecruiterProfile } from './application/use-cases/UpdateRecruiterP
 import { GetPublicRecruiterProfile } from './application/use-cases/GetPublicRecruiterProfile.js';
 import { UploadWorkerResume } from './application/use-cases/UploadWorkerResume.js';
 import { GetAllRecruiterProfiles } from './application/use-cases/GetAllRecruiterProfiles.js';
+import { UpdateRecruiterApprovalStatus } from './application/use-cases/UpdateRecruiterApprovalStatus.js';
 
 import { WorkerProfileController } from './presentation/controllers/WorkerProfileController.js';
 import { RecruiterProfileController } from './presentation/controllers/RecruiterProfileController.js';
@@ -76,7 +77,12 @@ app.use(
 
 const getAllRecruiterProfiles = new GetAllRecruiterProfiles(recruiterProfileRepository);
 
-const adminProfileController = new AdminProfileController(getAllRecruiterProfiles);
+const updateRecruiterApprovalStatus = new UpdateRecruiterApprovalStatus(recruiterProfileRepository);
+
+const adminProfileController = new AdminProfileController(
+  getAllRecruiterProfiles,
+  updateRecruiterApprovalStatus
+);
 
 app.use('/admin', createAdminProfileRoutes(adminProfileController, authenticate));
 

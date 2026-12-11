@@ -47,6 +47,8 @@ function Login() {
 
       const { accessToken, user } = response.data.data;
 
+      console.log(accessToken);
+
       login(accessToken, user, rememberMe);
 
       let defaultRoute = '';

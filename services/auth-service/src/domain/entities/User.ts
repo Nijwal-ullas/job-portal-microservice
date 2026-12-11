@@ -1,4 +1,5 @@
 export type UserRole = 'WORKER' | 'RECRUITER' | 'ADMIN';
+export type UserAccountStatus = 'ACTIVE' | 'SUSPENDED';
 
 interface UserProps {
   id: string;
@@ -6,6 +7,8 @@ interface UserProps {
   email: string;
   password: string;
   role: UserRole;
+  accountStatus?: UserAccountStatus;
+  suspensionReason?: string | null;
 }
 
 export class User {
@@ -28,6 +31,8 @@ export class User {
       ...props,
       name: props.name.trim(),
       email: props.email.trim().toLowerCase(),
+      accountStatus: props.accountStatus ?? 'ACTIVE',
+      suspensionReason: props.suspensionReason ?? null,
     });
   }
 
@@ -49,5 +54,13 @@ export class User {
 
   get role(): UserRole {
     return this.props.role;
+  }
+
+  get accountStatus(): UserAccountStatus {
+    return this.props.accountStatus ?? 'ACTIVE';
+  }
+
+  get suspensionReason(): string | null {
+    return this.props.suspensionReason ?? null;
   }
 }

@@ -46,6 +46,13 @@ const jobRoutes = createJobRoutes(jobController, authenticate);
 
 app.use('/jobs', jobRoutes);
 
+app.get('/health', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Job Service is running',
+  });
+});
+
 const PORT = process.env.PORT || 4025;
 
 const startServer = async (): Promise<void> => {

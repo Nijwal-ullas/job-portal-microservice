@@ -45,6 +45,12 @@ export class RefreshAccessToken {
       throw new Error('User not found');
     }
 
+    if (user.accountStatus === 'SUSPENDED') {
+      await this.refreshTokenRepository.revokeAllByUserId(user.id);
+
+      throw new Error('Your account has been suspended. Please contact the administrator.');
+    }
+
     const newAccessToken = this.tokenService.generateAccessToken({
       userId: user.id,
       email: user.email,

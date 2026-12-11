@@ -7,7 +7,18 @@ interface AccessTokenPayload {
   role: string;
 }
 
-export const authenticate: RequestHandler = (req, res, next) => {
+interface InternalStatusResponse {
+  success: boolean;
+  data?: {
+    userId: string;
+    role: string;
+    accountStatus: 'ACTIVE' | 'SUSPENDED';
+  };
+}
+
+export const authenticate: RequestHandler = async (req, res, next) => {
+  let user: AccessTokenPayload;
+
   try {
     const authHeader = req.headers.authorization;
 
@@ -41,18 +52,87 @@ export const authenticate: RequestHandler = (req, res, next) => {
       return;
     }
 
-    const user: AccessTokenPayload = {
+    user = {
       userId: decoded.userId,
       email: decoded.email,
       role: decoded.role,
     };
-
-    res.locals.user = user;
-    next();
   } catch {
     res.status(401).json({
       success: false,
       message: 'Invalid or expired access token',
+    });
+    return;
+  }
+
+  try {
+    const authServiceUrl = process.env.AUTH_SERVICE_URL ?? 'http://localhost:4015';
+
+    const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
+
+    if (!internalSecret) {
+      throw new Error('INTERNAL_SERVICE_SECRET is missing');
+    }
+
+    const statusResponse = await fetch(
+      `${authServiceUrl.replace(/\/$/, '')}/internal/users/${encodeURIComponent(user.userId)}/status`,
+      {
+        method: 'GET',
+        headers: {
+          'x-internal-service-secret': internalSecret,
+        },
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+
+    if (statusResponse.status === 404) {
+      res.status(401).json({
+        success: false,
+        message: 'User account not found',
+      });
+      return;
+    }
+
+    if (!statusResponse.ok) {
+      res.status(503).json({
+        success: false,
+        message: 'Unable to verify account status. Please try again.',
+      });
+      return;
+    }
+
+    const result = (await statusResponse.json()) as InternalStatusResponse;
+
+    if (!result.success || !result.data) {
+      res.status(503).json({
+        success: false,
+        message: 'Unable to verify account status',
+      });
+      return;
+    }
+
+    if (result.data.accountStatus === 'SUSPENDED') {
+      res.status(403).json({
+        success: false,
+        message: 'Your account has been suspended. Please contact the administrator.',
+      });
+      return;
+    }
+
+    if (result.data.accountStatus !== 'ACTIVE') {
+      res.status(503).json({
+        success: false,
+        message: 'Unable to verify account status',
+      });
+      return;
+    }
+
+    res.locals.user = user;
+    next();
+  } catch {
+    res.status(503).json({
+      success: false,
+      message: 'Auth Service is unavailable. Please try again.',
     });
   }
 };

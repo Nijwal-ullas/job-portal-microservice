@@ -5,6 +5,8 @@ export interface UserDocument extends Document {
   email: string;
   password: string;
   role: 'WORKER' | 'RECRUITER' | 'ADMIN';
+  accountStatus: 'ACTIVE' | 'SUSPENDED';
+  suspensionReason?: string;
 }
 
 const userSchema = new Schema<UserDocument>(
@@ -31,9 +33,29 @@ const userSchema = new Schema<UserDocument>(
       required: true,
       default: 'WORKER',
     },
+    accountStatus: {
+      type: String,
+      enum: ['ACTIVE', 'SUSPENDED'],
+      default: 'ACTIVE',
+      required: true,
+    },
+    suspensionReason: {
+      type: String,
+      trim: true,
+      default: null,
+    },
   },
   {
     timestamps: true,
+  }
+);
+
+userSchema.index(
+  { role: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { role: 'ADMIN' },
+    name: 'only_one_admin',
   }
 );
 

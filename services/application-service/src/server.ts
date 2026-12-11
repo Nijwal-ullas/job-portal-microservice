@@ -54,6 +54,13 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 4030;
 
+app.get('/health', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Application Service is running',
+  });
+});
+
 const startServer = async (): Promise<void> => {
   await connectDatabase();
 

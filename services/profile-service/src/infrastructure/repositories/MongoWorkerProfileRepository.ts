@@ -58,6 +58,14 @@ export class MongoWorkerProfileRepository implements WorkerProfileRepository {
     return this.toDomain(document);
   }
 
+  async findAll(): Promise<WorkerProfile[]> {
+    const documents = await WorkerProfileModel.find().sort({
+      createdAt: -1,
+    });
+
+    return documents.map((document) => this.toDomain(document));
+  }
+
   async update(profile: WorkerProfile): Promise<WorkerProfile> {
     const updatedProfile = await WorkerProfileModel.findByIdAndUpdate(
       profile.id,

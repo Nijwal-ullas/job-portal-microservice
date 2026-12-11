@@ -6,17 +6,19 @@ import Register from './pages/auth/Register';
 import GuestRoute from './routes/GuestRoute';
 
 import WorkerDashboard from './pages/worker/WorkerDashboard';
-import RecruiterDashboard from './pages/recruiter/RecruiterDashboard';
-import AdminDashboard from './pages/admin/AdminDashboard';
 import WorkerProfilePage from './pages/worker/WorkerProfile';
-
 import JobsPage from './pages/worker/JobsPage';
 import MyApplications from './pages/worker/MyApplications';
 
+import RecruiterDashboard from './pages/recruiter/RecruiterDashboard';
 import Applicants from './pages/recruiter/Applicants';
 import CreateJob from './pages/recruiter/CreateJob';
 import MyJobs from './pages/recruiter/MyJobs';
 import EditJob from './pages/recruiter/EditJob';
+
+import AdminDashboard from './pages/admin/AdminDashboard';
+import Workers from './pages/admin/Workers';
+import AdminLayout from './layouts/AdminLayout';
 
 import { AuthProvider } from './context/AuthProvider';
 import ProtectedRoute from './routes/ProtectedRoute';
@@ -56,7 +58,10 @@ function App() {
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
-            <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route path="dashboard" element={<AdminDashboard />} />
+              <Route path="workers" element={<Workers />} />
+            </Route>
           </Route>
         </Routes>
       </BrowserRouter>
