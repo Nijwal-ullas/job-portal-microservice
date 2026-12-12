@@ -7,6 +7,7 @@ import type { GetJobApplications } from '../../application/use-cases/GetJobAppli
 import type { ChangeApplicationStatus } from '../../application/use-cases/ChangeApplicationStatus.js';
 import type { WithdrawApplication } from '../../application/use-cases/WithdrawApplication.js';
 import type { GetApplicationById } from '../../application/use-cases/GetApplicationById.js';
+import type { GetAllApplicationsForAdmin } from '../../application/use-cases/GetAllApplicationsForAdmin.js';
 
 export class ApplicationController {
   constructor(
@@ -16,7 +17,8 @@ export class ApplicationController {
     private readonly getJobApplicationsUseCase: GetJobApplications,
     private readonly changeApplicationStatus: ChangeApplicationStatus,
     private readonly withdrawApplication: WithdrawApplication,
-    private readonly getApplicationById: GetApplicationById
+    private readonly getApplicationById: GetApplicationById,
+    private readonly getAllApplicationsForAdmin: GetAllApplicationsForAdmin
   ) {}
 
   apply = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -186,6 +188,54 @@ export class ApplicationController {
         success: true,
         message: 'Application withdrawn successfully',
         data: application,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getWorkerApplicationsByAdmin = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const workerId = Array.isArray(req.params.workerId)
+        ? req.params.workerId[0]
+        : req.params.workerId;
+
+      if (!workerId) {
+        res.status(400).json({
+          success: false,
+          message: 'Worker ID is required',
+        });
+        return;
+      }
+
+      const applications = await this.getWorkerApplications.execute(workerId);
+
+      res.status(200).json({
+        success: true,
+        message: 'Worker applications retrieved successfully',
+        data: applications,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getAllApplicationsByAdmin = async (
+    _req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const applications = await this.getAllApplicationsForAdmin.execute();
+
+      res.status(200).json({
+        success: true,
+        message: 'All applications retrieved successfully',
+        data: applications,
       });
     } catch (error) {
       next(error);

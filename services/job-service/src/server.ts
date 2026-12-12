@@ -11,6 +11,9 @@ import { GetRecruiterJobs } from './application/use-cases/GetRecruiterJobs.js';
 import { UpdateJob } from './application/use-cases/UpdateJob.js';
 import { ChangeJobStatus } from './application/use-cases/ChangeJobStatus.js';
 import { DeleteJob } from './application/use-cases/DeleteJob.js';
+import { GetAllJobsForAdmin } from './application/use-cases/GetAllJobsForAdmin.js';
+import { AdminChangeJobStatus } from './application/use-cases/AdminChangeJobStatus.js';
+import { AdminDeleteJob } from './application/use-cases/AdminDeleteJob.js';
 
 import { JobController } from './presentation/controllers/JobController.js';
 import { authenticate } from './presentation/middlewares/authenticate.js';
@@ -31,6 +34,9 @@ const getRecruiterJobs = new GetRecruiterJobs(jobRepository);
 const updateJob = new UpdateJob(jobRepository);
 const changeJobStatus = new ChangeJobStatus(jobRepository);
 const deleteJob = new DeleteJob(jobRepository);
+const getAllJobsForAdmin = new GetAllJobsForAdmin(jobRepository);
+const adminChangeJobStatus = new AdminChangeJobStatus(jobRepository);
+const adminDeleteJob = new AdminDeleteJob(jobRepository);
 
 const jobController = new JobController(
   createJob,
@@ -39,7 +45,10 @@ const jobController = new JobController(
   getRecruiterJobs,
   updateJob,
   changeJobStatus,
-  deleteJob
+  deleteJob,
+  getAllJobsForAdmin,
+  adminChangeJobStatus,
+  adminDeleteJob
 );
 
 const jobRoutes = createJobRoutes(jobController, authenticate);

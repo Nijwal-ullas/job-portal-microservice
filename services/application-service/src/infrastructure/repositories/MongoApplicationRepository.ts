@@ -102,4 +102,12 @@ export class MongoApplicationRepository implements ApplicationRepository {
       throw new Error('Application not found');
     }
   }
+
+  async findAll(): Promise<Application[]> {
+    const documents = await ApplicationModel.find().sort({
+      createdAt: -1,
+    });
+
+    return documents.map((document) => this.toDomain(document));
+  }
 }

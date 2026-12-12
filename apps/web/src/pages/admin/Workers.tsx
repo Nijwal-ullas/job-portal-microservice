@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Search,
   Users,
@@ -20,6 +21,8 @@ import type { AdminWorker, WorkerAccountStatus } from '../../services/adminServi
 type WorkerFilter = 'ALL' | 'ACTIVE' | 'SUSPENDED';
 
 const Workers = () => {
+  const navigate = useNavigate();
+
   const [workers, setWorkers] = useState<AdminWorker[]>([]);
   const [filter, setFilter] = useState<WorkerFilter>('ALL');
   const [search, setSearch] = useState('');
@@ -31,7 +34,6 @@ const Workers = () => {
   const [selectedWorker, setSelectedWorker] = useState<AdminWorker | null>(null);
 
   const [suspendReason, setSuspendReason] = useState('');
-
   const [modal, setModal] = useState<'SUSPEND' | 'RESTORE' | null>(null);
 
   const fetchWorkers = useCallback(async (showLoader = true) => {
@@ -88,11 +90,13 @@ const Workers = () => {
     setSelectedWorker(worker);
     setSuspendReason('');
     setModal('SUSPEND');
+    setError('');
   };
 
   const openRestoreModal = (worker: AdminWorker) => {
     setSelectedWorker(worker);
     setModal('RESTORE');
+    setError('');
   };
 
   const closeModal = () => {
@@ -129,7 +133,9 @@ const Workers = () => {
         )
       );
 
-      closeModal();
+      setModal(null);
+      setSelectedWorker(null);
+      setSuspendReason('');
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to update worker status';
 
@@ -210,7 +216,6 @@ const Workers = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-slate-400">{stat.label}</p>
-
                   <p className="mt-3 text-3xl font-bold">{stat.value}</p>
                 </div>
 
@@ -278,6 +283,7 @@ const Workers = () => {
           <div className="mx-5 mt-5 flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
             <AlertTriangle size={17} />
             <span>{error}</span>
+
             <button
               type="button"
               onClick={() => setError('')}
@@ -289,7 +295,7 @@ const Workers = () => {
           </div>
         )}
 
-        {/* Loading */}
+        {/* Loading and worker data */}
         {loading ? (
           <div className="flex flex-col items-center justify-center gap-3 py-20 text-slate-400">
             <Loader2 size={28} className="animate-spin text-blue-400" />
@@ -351,26 +357,38 @@ const Workers = () => {
                         {worker.suspensionReason || '—'}
                       </td>
 
-                      <td className="px-6 py-4 text-right">
-                        {worker.accountStatus === 'ACTIVE' ? (
+                      {/* All action buttons must be inside a table cell */}
+                      <td className="px-6 py-4">
+                        <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
-                            onClick={() => openSuspendModal(worker)}
-                            className="inline-flex items-center gap-2 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/20"
+                            onClick={() => navigate(`/admin/workers/${worker.id}`)}
+                            className="inline-flex items-center gap-2 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-xs font-medium text-blue-400 transition hover:bg-blue-500/20"
                           >
-                            <Ban size={14} />
-                            Suspend
+                            <UserCheck size={14} />
+                            View Details
                           </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => openRestoreModal(worker)}
-                            className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-400 transition hover:bg-emerald-500/20"
-                          >
-                            <RotateCcw size={14} />
-                            Restore
-                          </button>
-                        )}
+
+                          {worker.accountStatus === 'ACTIVE' ? (
+                            <button
+                              type="button"
+                              onClick={() => openSuspendModal(worker)}
+                              className="inline-flex items-center gap-2 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/20"
+                            >
+                              <Ban size={14} />
+                              Suspend
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openRestoreModal(worker)}
+                              className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-400 transition hover:bg-emerald-500/20"
+                            >
+                              <RotateCcw size={14} />
+                              Restore
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -414,12 +432,20 @@ const Workers = () => {
 
                   <button
                     type="button"
+                    onClick={() => navigate(`/admin/workers/${worker.id}`)}
+                    className="mt-4 w-full rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-sm font-medium text-blue-400 transition hover:bg-blue-500/20"
+                  >
+                    View Worker Details
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() =>
                       worker.accountStatus === 'ACTIVE'
                         ? openSuspendModal(worker)
                         : openRestoreModal(worker)
                     }
-                    className={`mt-4 w-full rounded-lg px-3 py-2 text-sm font-medium ${
+                    className={`mt-3 w-full rounded-lg px-3 py-2 text-sm font-medium ${
                       worker.accountStatus === 'ACTIVE'
                         ? 'bg-red-500/10 text-red-400'
                         : 'bg-emerald-500/10 text-emerald-400'
@@ -526,7 +552,7 @@ const Workers = () => {
                 type="button"
                 onClick={() => void handleStatusUpdate()}
                 disabled={updating || (modal === 'SUSPEND' && !suspendReason.trim())}
-                className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
                   modal === 'SUSPEND'
                     ? 'bg-red-600 hover:bg-red-500'
                     : 'bg-emerald-600 hover:bg-emerald-500'

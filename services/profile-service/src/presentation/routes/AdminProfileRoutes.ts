@@ -18,5 +18,12 @@ export const createAdminProfileRoutes = (
     controller.updateRecruiterApproval
   );
 
+  router.get(
+    '/workers/:userId/profile',
+    authenticate,
+    authorizeRole('ADMIN'),
+    controller.getWorkerProfileByUserId
+  );
+
   return router;
 };

@@ -19,6 +19,11 @@ import EditJob from './pages/recruiter/EditJob';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import Workers from './pages/admin/Workers';
 import AdminLayout from './layouts/AdminLayout';
+import WorkerDetails from './pages/admin/WorkerDetails';
+import Recruiters from './pages/admin/Recruiters';
+import RecruiterDetails from './pages/admin/RecruiterDetails';
+import Jobs from './pages/admin/Jobs';
+import Applications from './pages/admin/Applications';
 
 import { AuthProvider } from './context/AuthProvider';
 import ProtectedRoute from './routes/ProtectedRoute';
@@ -37,23 +42,16 @@ function App() {
 
           <Route element={<ProtectedRoute allowedRoles={['WORKER']} />}>
             <Route path="/worker/dashboard" element={<WorkerDashboard />} />
-
             <Route path="/worker/jobs" element={<JobsPage />} />
-
             <Route path="/worker/applications" element={<MyApplications />} />
-
             <Route path="/worker/profile" element={<WorkerProfilePage />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['RECRUITER']} />}>
             <Route path="/recruiter/dashboard" element={<RecruiterDashboard />} />
-
             <Route path="/recruiter/applicants" element={<Applicants />} />
-
             <Route path="/recruiter/jobs/create" element={<CreateJob />} />
-
             <Route path="/recruiter/jobs" element={<MyJobs />} />
-
             <Route path="/recruiter/jobs/:id/edit" element={<EditJob />} />
           </Route>
 
@@ -61,6 +59,11 @@ function App() {
             <Route path="/admin" element={<AdminLayout />}>
               <Route path="dashboard" element={<AdminDashboard />} />
               <Route path="workers" element={<Workers />} />
+              <Route path="workers/:id" element={<WorkerDetails />} />
+              <Route path="recruiters" element={<Recruiters />} />
+              <Route path="recruiters/:id" element={<RecruiterDetails />} />
+              <Route path="jobs" element={<Jobs />} />
+              <Route path="applications" element={<Applications />} />
             </Route>
           </Route>
         </Routes>

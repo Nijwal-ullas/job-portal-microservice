@@ -33,5 +33,19 @@ export const createApplicationRoutes = (
 
   router.get('/:id', authenticate, controller.getById);
 
+  router.get(
+    '/admin/workers/:workerId/applications',
+    authenticate,
+    authorizeRole('ADMIN'),
+    controller.getWorkerApplicationsByAdmin
+  );
+
+  router.get(
+    '/admin/all',
+    authenticate,
+    authorizeRole('ADMIN'),
+    controller.getAllApplicationsByAdmin
+  );
+
   return router;
 };

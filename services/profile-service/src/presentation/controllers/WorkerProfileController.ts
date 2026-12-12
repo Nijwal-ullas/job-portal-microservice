@@ -31,7 +31,6 @@ export class WorkerProfileController {
   create = async (req: Request, res: Response): Promise<void> => {
     try {
       const userId = res.locals.user.userId;
-
       const profile = await this.createWorkerProfile.execute({
         ...req.body,
         userId,
@@ -134,7 +133,7 @@ export class WorkerProfileController {
 
   getByUserId = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = res.locals.user.userId;
+      const userId = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
 
       if (!userId) {
         res.status(400).json({

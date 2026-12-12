@@ -85,3 +85,146 @@ export const updateWorkerAccountStatus = async (
 
   return response.data.data;
 };
+
+export interface AdminWorkerProfile {
+  id: string;
+  userId: string;
+  professionalTitle: string;
+  skills: string[];
+  experience: number;
+  education: string;
+  location: string;
+  bio: string;
+  resumeUrl?: string;
+}
+
+interface WorkerProfileResponse {
+  success: boolean;
+  message: string;
+  data: AdminWorkerProfile;
+}
+
+export const getWorkerProfileByUserId = async (userId: string): Promise<AdminWorkerProfile> => {
+  const response = await api.get<WorkerProfileResponse>(`/admin/workers/${userId}/profile`);
+
+  return response.data.data;
+};
+
+export type AdminApplicationStatus =
+  'PENDING' | 'SHORTLISTED' | 'REJECTED' | 'INTERVIEW' | 'SELECTED' | 'WITHDRAWN';
+
+export interface AdminWorkerApplication {
+  id: string;
+  jobId: string;
+  recruiterId: string;
+  workerId: string;
+  resumeUrl: string;
+  coverLetter?: string;
+  status: AdminApplicationStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+interface WorkerApplicationsResponse {
+  success: boolean;
+  message: string;
+  data: AdminWorkerApplication[];
+}
+
+export const getWorkerApplicationsByUserId = async (
+  workerId: string
+): Promise<AdminWorkerApplication[]> => {
+  const response = await api.get<WorkerApplicationsResponse>(
+    `/applications/admin/workers/${workerId}/applications`
+  );
+
+  return response.data.data;
+};
+
+interface AllApplicationsResponse {
+  success: boolean;
+  message: string;
+  data: (AdminWorkerApplication | { props: AdminWorkerApplication })[];
+}
+
+export const getAllApplicationsForAdmin = async (): Promise<AdminWorkerApplication[]> => {
+  const response = await api.get<AllApplicationsResponse>('/applications/admin/all');
+
+  return response.data.data.map((item) => {
+    const application = 'props' in item ? item.props : item;
+
+    return {
+      ...application,
+      id: application.id,
+    };
+  });
+};
+
+export type AdminJobStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED';
+
+export interface AdminJob {
+  id: string;
+  recruiterId: string;
+  title: string;
+  description: string;
+  location: string;
+  employmentType: string;
+  workMode: string;
+  experienceMin: number;
+  experienceMax: number;
+  salaryMin?: number;
+  salaryMax?: number;
+  skills: string[];
+  openings: number;
+  status: AdminJobStatus;
+}
+
+interface AdminJobEntityResponse {
+  props: AdminJob & {
+    id?: string;
+  };
+}
+
+interface AdminJobsResponse {
+  success: boolean;
+  message?: string;
+  data: (AdminJob | AdminJobEntityResponse)[];
+}
+
+interface JobResponse {
+  success: boolean;
+  message?: string;
+  data: AdminJob;
+}
+
+export const getJobById = async (jobId: string): Promise<AdminJob> => {
+  const response = await api.get<JobResponse>(`/jobs/${jobId}`);
+
+  return response.data.data;
+};
+
+export const getAllJobsForAdmin = async (): Promise<AdminJob[]> => {
+  const response = await api.get<AdminJobsResponse>('/jobs/admin/all');
+
+  return response.data.data.map((item) => {
+    const job = 'props' in item ? item.props : item;
+
+    return {
+      ...job,
+      id: job.id,
+    };
+  });
+};
+
+export const updateAdminJobStatus = async (
+  jobId: string,
+  status: AdminJobStatus
+): Promise<AdminJob> => {
+  const response = await api.patch<JobResponse>(`/jobs/admin/${jobId}/status`, { status });
+
+  return response.data.data;
+};
+
+export const deleteAdminJob = async (jobId: string): Promise<void> => {
+  await api.delete(`/jobs/admin/${jobId}`);
+};

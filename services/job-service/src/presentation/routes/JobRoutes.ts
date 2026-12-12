@@ -22,5 +22,16 @@ export const createJobRoutes = (
   router.get('/', controller.getAll);
   router.get('/:id', controller.getById);
 
+  router.get('/admin/all', authenticate, authorizeRole('ADMIN'), controller.getAllForAdmin);
+
+  router.patch(
+    '/admin/:id/status',
+    authenticate,
+    authorizeRole('ADMIN'),
+    controller.adminChangeStatus
+  );
+
+  router.delete('/admin/:id', authenticate, authorizeRole('ADMIN'), controller.adminRemove);
+
   return router;
 };

@@ -81,7 +81,8 @@ const updateRecruiterApprovalStatus = new UpdateRecruiterApprovalStatus(recruite
 
 const adminProfileController = new AdminProfileController(
   getAllRecruiterProfiles,
-  updateRecruiterApprovalStatus
+  updateRecruiterApprovalStatus,
+  getWorkerProfile
 );
 
 app.use('/admin', createAdminProfileRoutes(adminProfileController, authenticate));

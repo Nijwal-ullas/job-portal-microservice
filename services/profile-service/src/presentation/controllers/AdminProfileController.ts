@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 
 import type { GetAllRecruiterProfiles } from '../../application/use-cases/GetAllRecruiterProfiles.js';
 import type { UpdateRecruiterApprovalStatus } from '../../application/use-cases/UpdateRecruiterApprovalStatus.js';
+import type { GetWorkerProfile } from '../../application/use-cases/GetWorkerProfile.js';
 
 import type {
   RecruiterApprovalStatus,
@@ -25,7 +26,8 @@ const toRecruiterResponse = (profile: RecruiterProfile) => ({
 export class AdminProfileController {
   constructor(
     private readonly getAllRecruiterProfiles: GetAllRecruiterProfiles,
-    private readonly updateRecruiterApprovalStatus: UpdateRecruiterApprovalStatus
+    private readonly updateRecruiterApprovalStatus: UpdateRecruiterApprovalStatus,
+    private readonly getWorkerProfile: GetWorkerProfile
   ) {}
 
   getAllRecruiters = async (_req: Request, res: Response): Promise<void> => {
@@ -75,6 +77,43 @@ export class AdminProfileController {
       res.status(400).json({
         success: false,
         message: error instanceof Error ? error.message : 'Something went wrong',
+      });
+    }
+  };
+
+  getWorkerProfileByUserId = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
+
+      if (!userId) {
+        res.status(400).json({
+          success: false,
+          message: 'Worker user ID is required',
+        });
+        return;
+      }
+
+      const profile = await this.getWorkerProfile.execute(userId);
+
+      res.status(200).json({
+        success: true,
+        message: 'Worker profile retrieved successfully',
+        data: {
+          id: profile.id,
+          userId: profile.userId,
+          professionalTitle: profile.professionalTitle,
+          skills: profile.skills,
+          experience: profile.experience,
+          education: profile.education,
+          location: profile.location,
+          bio: profile.bio,
+          resumeUrl: profile.resumeUrl,
+        },
+      });
+    } catch (error) {
+      res.status(404).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Worker profile not found',
       });
     }
   };

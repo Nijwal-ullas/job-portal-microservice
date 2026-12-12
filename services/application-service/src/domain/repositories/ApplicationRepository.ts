@@ -16,4 +16,6 @@ export interface ApplicationRepository {
   update(application: Application): Promise<Application>;
 
   delete(id: string): Promise<void>;
+
+  findAll(): Promise<Application[]>;
 }

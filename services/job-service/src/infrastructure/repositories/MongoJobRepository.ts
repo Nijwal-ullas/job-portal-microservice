@@ -91,4 +91,10 @@ export class MongoJobRepository implements JobRepository {
   async delete(id: string): Promise<void> {
     await JobModel.findByIdAndDelete(id);
   }
+
+  async findAllForAdmin(): Promise<Job[]> {
+    const docs = await JobModel.find().sort({ createdAt: -1 });
+
+    return docs.map((doc) => this.toDomain(doc));
+  }
 }

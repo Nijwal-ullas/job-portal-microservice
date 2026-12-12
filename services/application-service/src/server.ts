@@ -12,6 +12,7 @@ import { GetJobApplications } from './application/use-cases/GetJobApplications.j
 import { ChangeApplicationStatus } from './application/use-cases/ChangeApplicationStatus.js';
 import { WithdrawApplication } from './application/use-cases/WithdrawApplication.js';
 import { GetApplicationById } from './application/use-cases/GetApplicationById.js';
+import { GetAllApplicationsForAdmin } from './application/use-cases/GetAllApplicationsForAdmin.js';
 
 import { ApplicationController } from './presentation/controllers/ApplicationController.js';
 import { authenticate } from './presentation/middlewares/authMiddleware.js';
@@ -35,6 +36,7 @@ const getJobApplications = new GetJobApplications(applicationRepository);
 const changeApplicationStatus = new ChangeApplicationStatus(applicationRepository);
 const withdrawApplication = new WithdrawApplication(applicationRepository);
 const getApplicationById = new GetApplicationById(applicationRepository);
+const getAllApplicationsForAdmin = new GetAllApplicationsForAdmin(applicationRepository);
 
 const applicationController = new ApplicationController(
   applyForJob,
@@ -43,7 +45,8 @@ const applicationController = new ApplicationController(
   getJobApplications,
   changeApplicationStatus,
   withdrawApplication,
-  getApplicationById
+  getApplicationById,
+  getAllApplicationsForAdmin
 );
 
 const applicationRoutes = createApplicationRoutes(applicationController, authenticate);

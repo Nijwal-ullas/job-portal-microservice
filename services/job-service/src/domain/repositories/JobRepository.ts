@@ -12,4 +12,6 @@ export interface JobRepository {
   update(job: Job): Promise<Job>;
 
   delete(id: string): Promise<void>;
+
+  findAllForAdmin(): Promise<Job[]>;
 }
