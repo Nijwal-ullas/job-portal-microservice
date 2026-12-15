@@ -171,7 +171,6 @@ const Workers = () => {
 
   return (
     <div className="space-y-7 text-slate-100">
-      {/* Page heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm text-blue-400">
@@ -197,7 +196,6 @@ const Workers = () => {
         </button>
       </div>
 
-      {/* Statistics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {stats.map((stat) => {
           const Icon = stat.icon;
@@ -228,7 +226,6 @@ const Workers = () => {
         })}
       </div>
 
-      {/* Worker list */}
       <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
         <div className="border-b border-slate-800 p-5">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
@@ -255,7 +252,6 @@ const Workers = () => {
             </div>
           </div>
 
-          {/* Filters */}
           <div className="mt-5 flex flex-wrap gap-2">
             {[
               { label: 'All Workers', value: 'ALL' },
@@ -278,7 +274,6 @@ const Workers = () => {
           </div>
         </div>
 
-        {/* Error */}
         {error && (
           <div className="mx-5 mt-5 flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
             <AlertTriangle size={17} />
@@ -295,7 +290,6 @@ const Workers = () => {
           </div>
         )}
 
-        {/* Loading and worker data */}
         {loading ? (
           <div className="flex flex-col items-center justify-center gap-3 py-20 text-slate-400">
             <Loader2 size={28} className="animate-spin text-blue-400" />
@@ -311,7 +305,6 @@ const Workers = () => {
           </div>
         ) : (
           <>
-            {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left">
                 <thead className="border-b border-slate-800 bg-slate-950/60">
@@ -357,7 +350,6 @@ const Workers = () => {
                         {worker.suspensionReason || '—'}
                       </td>
 
-                      {/* All action buttons must be inside a table cell */}
                       <td className="px-6 py-4">
                         <div className="flex items-center justify-end gap-2">
                           <button
@@ -396,7 +388,6 @@ const Workers = () => {
               </table>
             </div>
 
-            {/* Mobile cards */}
             <div className="space-y-3 p-4 md:hidden">
               {filteredWorkers.map((worker) => (
                 <div
@@ -466,7 +457,6 @@ const Workers = () => {
         )}
       </div>
 
-      {/* Suspend / Restore modal */}
       {modal && selectedWorker && (
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 p-4"

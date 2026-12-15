@@ -172,7 +172,6 @@ const Applications = () => {
 
   return (
     <div className="space-y-7 text-slate-100">
-      {/* Page heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-blue-400">
@@ -202,7 +201,6 @@ const Applications = () => {
         </div>
       )}
 
-      {/* Statistics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => {
           const Icon = stat.icon;
@@ -227,7 +225,6 @@ const Applications = () => {
         })}
       </div>
 
-      {/* Filters and search */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
@@ -265,7 +262,6 @@ const Applications = () => {
           ))}
         </div>
 
-        {/* Applications table */}
         <div className="mt-5 overflow-x-auto">
           <table className="w-full min-w-[850px] text-left">
             <thead>
@@ -341,7 +337,6 @@ const Applications = () => {
         </div>
       </div>
 
-      {/* Application details modal */}
       {selectedApplication && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">

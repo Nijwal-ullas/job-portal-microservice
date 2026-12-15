@@ -24,6 +24,61 @@ export const getPublicRecruiterProfile = async (
   return response.data.data;
 };
 
+export type RecruiterApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface RecruiterProfile {
+  id: string;
+  userId: string;
+  companyName: string;
+  recruiterName: string;
+  companyEmail: string;
+  phone: string;
+  website?: string;
+  industry: string;
+  description: string;
+  location: string;
+  approvalStatus: RecruiterApprovalStatus;
+}
+
+export interface RecruiterProfilePayload {
+  companyName: string;
+  recruiterName: string;
+  companyEmail: string;
+  phone: string;
+  website?: string;
+  industry: string;
+  description: string;
+  location: string;
+}
+
+interface RecruiterProfileResponse {
+  success: boolean;
+  message?: string;
+  data: RecruiterProfile;
+}
+
+export const getMyRecruiterProfile = async (): Promise<RecruiterProfile> => {
+  const response = await api.get<RecruiterProfileResponse>('/recruiter-profiles/me');
+
+  return response.data.data;
+};
+
+export const createRecruiterProfile = async (
+  payload: RecruiterProfilePayload
+): Promise<RecruiterProfile> => {
+  const response = await api.post<RecruiterProfileResponse>('/recruiter-profiles', payload);
+
+  return response.data.data;
+};
+
+export const updateRecruiterProfile = async (
+  payload: Partial<RecruiterProfilePayload>
+): Promise<RecruiterProfile> => {
+  const response = await api.patch<RecruiterProfileResponse>('/recruiter-profiles/me', payload);
+
+  return response.data.data;
+};
+
 export interface WorkerProfile {
   id: string;
   userId: string;
@@ -34,6 +89,7 @@ export interface WorkerProfile {
   location: string;
   bio: string;
   resumeUrl?: string;
+  atsResumeId?: string;
 }
 
 export interface WorkerProfilePayload {

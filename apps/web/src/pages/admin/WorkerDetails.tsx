@@ -154,7 +154,6 @@ function WorkerDetails() {
         newStatus === 'SUSPENDED' ? suspendReason.trim() : undefined
       );
 
-      // Refresh the worker account from Auth Service.
       const updatedWorkers = await getAllWorkers();
       const updatedWorker = updatedWorkers.find((item) => item.id === worker.id);
 
@@ -250,7 +249,6 @@ function WorkerDetails() {
         </div>
       )}
 
-      {/* Worker heading */}
       <section className="rounded-2xl border border-slate-800 bg-[#111c32] p-6">
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">
@@ -313,7 +311,6 @@ function WorkerDetails() {
         </div>
       </section>
 
-      {/* Summary cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-800 bg-[#111c32] p-5">
           <div className="flex items-center justify-between">
@@ -343,7 +340,6 @@ function WorkerDetails() {
         </div>
       </div>
 
-      {/* Professional profile */}
       <section className="rounded-2xl border border-slate-800 bg-[#111c32] p-6">
         <div className="mb-6 flex items-center gap-3">
           <div className="rounded-lg bg-blue-500/10 p-2 text-blue-400">
@@ -434,7 +430,6 @@ function WorkerDetails() {
         )}
       </section>
 
-      {/* Application history */}
       <section className="overflow-hidden rounded-2xl border border-slate-800 bg-[#111c32]">
         <div className="border-b border-slate-800 p-6">
           <div className="flex items-center gap-3">
@@ -519,7 +514,6 @@ function WorkerDetails() {
         )}
       </section>
 
-      {/* Suspend / Restore confirmation modal */}
       {showStatusModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-[#111c32] p-6 shadow-2xl">

@@ -10,7 +10,8 @@ import {
   RefreshCw,
   Loader2,
   AlertCircle,
-  Trash2,
+  Archive,
+  RotateCcw,
   Eye,
   X,
   Clock,
@@ -20,14 +21,14 @@ import {
 import {
   getAllJobsForAdmin,
   getAllRecruiters,
-  updateAdminJobStatus,
   deleteAdminJob,
+  restoreAdminJob,
   type AdminJob,
   type AdminJobStatus,
   type AdminRecruiter,
 } from '../../services/adminService';
 
-type JobFilter = 'ALL' | AdminJobStatus;
+type JobFilter = 'ALL' | 'ARCHIVED' | AdminJobStatus;
 
 const statusStyles: Record<AdminJobStatus, string> = {
   PUBLISHED: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
@@ -35,17 +36,19 @@ const statusStyles: Record<AdminJobStatus, string> = {
   CLOSED: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
 };
 
+const archivedStyle = 'bg-amber-500/10 text-amber-400 border-amber-500/20';
+
 function Jobs() {
   const [jobs, setJobs] = useState<AdminJob[]>([]);
   const [recruiters, setRecruiters] = useState<AdminRecruiter[]>([]);
+
   const [filter, setFilter] = useState<JobFilter>('ALL');
   const [search, setSearch] = useState('');
   const [selectedJob, setSelectedJob] = useState<AdminJob | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionId, setActionId] = useState<string | null>(null);
 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -87,9 +90,10 @@ function Jobs() {
   const stats = useMemo(
     () => ({
       total: jobs.length,
-      published: jobs.filter((job) => job.status === 'PUBLISHED').length,
-      draft: jobs.filter((job) => job.status === 'DRAFT').length,
-      closed: jobs.filter((job) => job.status === 'CLOSED').length,
+      published: jobs.filter((job) => !job.isArchived && job.status === 'PUBLISHED').length,
+      draft: jobs.filter((job) => !job.isArchived && job.status === 'DRAFT').length,
+      closed: jobs.filter((job) => !job.isArchived && job.status === 'CLOSED').length,
+      archived: jobs.filter((job) => job.isArchived).length,
     }),
     [jobs]
   );
@@ -100,7 +104,12 @@ function Jobs() {
     return jobs.filter((job) => {
       const recruiter = recruiters.find((item) => item.userId === job.recruiterId);
 
-      const matchesFilter = filter === 'ALL' || job.status === filter;
+      const matchesFilter =
+        filter === 'ALL'
+          ? !job.isArchived
+          : filter === 'ARCHIVED'
+            ? job.isArchived === true
+            : !job.isArchived && job.status === filter;
 
       const matchesSearch =
         !query ||
@@ -118,62 +127,60 @@ function Jobs() {
     return recruiter?.companyName || 'Recruiter information unavailable';
   };
 
-  const handleStatusChange = async (job: AdminJob, status: AdminJobStatus) => {
-    setUpdatingId(job.id);
-    setError('');
-    setSuccess('');
-
-    try {
-      const updatedJob = await updateAdminJobStatus(job.id, status);
-
-      setJobs((current) => current.map((item) => (item.id === job.id ? updatedJob : item)));
-
-      setSelectedJob((current) => (current?.id === job.id ? updatedJob : current));
-
-      setSuccess(`Job status changed to ${status.toLowerCase()}.`);
-    } catch (err) {
-      console.error('Failed to update job status:', err);
-      setError('Unable to update job status. Please try again.');
-    } finally {
-      setUpdatingId(null);
-    }
-  };
-
-  const handleDelete = async (job: AdminJob) => {
-    const confirmed = window.confirm(`Are you sure you want to permanently delete "${job.title}"?`);
+  const handleArchive = async (job: AdminJob) => {
+    const confirmed = window.confirm(`Are you sure you want to archive "${job.title}"?`);
 
     if (!confirmed) return;
 
-    setDeletingId(job.id);
+    setActionId(job.id);
     setError('');
     setSuccess('');
 
     try {
       await deleteAdminJob(job.id);
 
-      setJobs((current) => current.filter((item) => item.id !== job.id));
+      const updatedJob = { ...job, isArchived: true };
 
-      setSelectedJob((current) => (current?.id === job.id ? null : current));
+      setJobs((current) => current.map((item) => (item.id === job.id ? updatedJob : item)));
 
-      setSuccess('Job deleted successfully.');
+      setSelectedJob((current) => (current?.id === job.id ? updatedJob : current));
+
+      setSuccess('Job archived successfully.');
     } catch (err) {
-      console.error('Failed to delete job:', err);
-      setError('Unable to delete this job. Please try again.');
+      console.error('Failed to archive job:', err);
+      setError('Unable to archive this job. Please try again.');
     } finally {
-      setDeletingId(null);
+      setActionId(null);
     }
   };
 
-  const getNextStatus = (status: AdminJobStatus): AdminJobStatus => {
-    if (status === 'DRAFT') return 'PUBLISHED';
-    if (status === 'PUBLISHED') return 'CLOSED';
-    return 'PUBLISHED';
-  };
+  const handleRestore = async (job: AdminJob) => {
+    const confirmed = window.confirm(`Are you sure you want to restore "${job.title}"?`);
 
-  const getActionLabel = (status: AdminJobStatus) => {
-    if (status === 'DRAFT') return 'Publish';
-    if (status === 'PUBLISHED') return 'Close';
-    return 'Reopen';
+    if (!confirmed) return;
+
+    setActionId(job.id);
+    setError('');
+    setSuccess('');
+
+    try {
+      await restoreAdminJob(job.id);
+
+      const updatedJob = { ...job, isArchived: false };
+
+      setJobs((current) => current.map((item) => (item.id === job.id ? updatedJob : item)));
+
+      setSelectedJob((current) => (current?.id === job.id ? updatedJob : current));
+
+      setSuccess(
+        `Job restored successfully. Its previous status (${job.status}) has been retained.`
+      );
+    } catch (err) {
+      console.error('Failed to restore job:', err);
+      setError('Unable to restore this job. Please try again.');
+    } finally {
+      setActionId(null);
+    }
   };
 
   const formatSalary = (job: AdminJob) => {
@@ -191,6 +198,7 @@ function Jobs() {
   const renderActions = (job: AdminJob) => (
     <div className="flex flex-wrap items-center gap-2">
       <button
+        type="button"
         onClick={() => setSelectedJob(job)}
         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-slate-800"
       >
@@ -198,48 +206,61 @@ function Jobs() {
         View
       </button>
 
-      <button
-        disabled={updatingId === job.id}
-        onClick={() => handleStatusChange(job, getNextStatus(job.status))}
-        className="rounded-lg bg-indigo-500/10 px-3 py-2 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/20 disabled:opacity-50"
-      >
-        {updatingId === job.id ? (
-          <Loader2 size={14} className="animate-spin" />
-        ) : (
-          getActionLabel(job.status)
-        )}
-      </button>
-
-      <button
-        disabled={deletingId === job.id}
-        onClick={() => handleDelete(job)}
-        className="rounded-lg border border-rose-500/20 p-2 text-rose-400 transition hover:bg-rose-500/10 disabled:opacity-50"
-        title="Delete job"
-      >
-        {deletingId === job.id ? (
-          <Loader2 size={14} className="animate-spin" />
-        ) : (
-          <Trash2 size={14} />
-        )}
-      </button>
+      {job.isArchived ? (
+        <button
+          type="button"
+          disabled={actionId === job.id}
+          onClick={() => void handleRestore(job)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/20 px-3 py-2 text-xs font-medium text-emerald-400 transition hover:bg-emerald-500/10 disabled:opacity-50"
+        >
+          {actionId === job.id ? (
+            <Loader2 size={14} className="animate-spin" />
+          ) : (
+            <RotateCcw size={14} />
+          )}
+          Restore
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={actionId === job.id}
+          onClick={() => void handleArchive(job)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/20 px-3 py-2 text-xs font-medium text-amber-400 transition hover:bg-amber-500/10 disabled:opacity-50"
+          title="Archive job"
+        >
+          {actionId === job.id ? (
+            <Loader2 size={14} className="animate-spin" />
+          ) : (
+            <Archive size={14} />
+          )}
+          Archive
+        </button>
+      )}
     </div>
   );
 
+  const getStatusStyle = (job: AdminJob) =>
+    job.isArchived ? archivedStyle : statusStyles[job.status];
+
+  const getStatusLabel = (job: AdminJob) => (job.isArchived ? 'ARCHIVED' : job.status);
+
   return (
     <div className="space-y-7 text-slate-100">
-      {/* Page heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-400">
             Platform Management
           </p>
+
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Jobs Management</h1>
+
           <p className="mt-2 text-sm text-slate-400">
-            Monitor job listings and manage their publishing status.
+            Monitor job listings and manage archived jobs.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={() => void loadData(true)}
           disabled={refreshing || loading}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
@@ -249,7 +270,6 @@ function Jobs() {
         </button>
       </div>
 
-      {/* Notifications */}
       {error && (
         <div className="flex items-center gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-300">
           <AlertCircle size={18} />
@@ -260,14 +280,14 @@ function Jobs() {
       {success && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-300">
           <span>{success}</span>
-          <button onClick={() => setSuccess('')} aria-label="Dismiss message">
+
+          <button type="button" onClick={() => setSuccess('')} aria-label="Dismiss message">
             <X size={16} />
           </button>
         </div>
       )}
 
-      {/* Statistics */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {[
           {
             label: 'Total Jobs',
@@ -297,6 +317,13 @@ function Jobs() {
             color: 'text-slate-400',
             bg: 'bg-slate-500/10',
           },
+          {
+            label: 'Archived',
+            value: stats.archived,
+            icon: Archive,
+            color: 'text-orange-400',
+            bg: 'bg-orange-500/10',
+          },
         ].map((stat) => {
           const Icon = stat.icon;
 
@@ -307,23 +334,26 @@ function Jobs() {
             >
               <div className="flex items-center justify-between">
                 <p className="text-sm text-slate-400">{stat.label}</p>
+
                 <div className={`rounded-xl p-2.5 ${stat.bg}`}>
                   <Icon size={19} className={stat.color} />
                 </div>
               </div>
+
               <p className="mt-4 text-3xl font-bold">{stat.value}</p>
-              <p className="mt-1 text-xs text-slate-500">Current platform listings</p>
+
+              <p className="mt-1 text-xs text-slate-500">Platform listings</p>
             </div>
           );
         })}
       </div>
 
-      {/* Job list */}
       <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
         <div className="border-b border-slate-800 p-5">
           <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
             <div>
               <h2 className="text-lg font-semibold">All Job Listings</h2>
+
               <p className="mt-1 text-sm text-slate-500">{filteredJobs.length} jobs found</p>
             </div>
 
@@ -332,6 +362,7 @@ function Jobs() {
                 size={17}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
               />
+
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -344,13 +375,15 @@ function Jobs() {
           <div className="mt-5 flex flex-wrap gap-2">
             {(
               [
-                ['ALL', 'All Jobs'],
+                ['ALL', 'Active Jobs'],
+                ['ARCHIVED', 'Archived'],
                 ['PUBLISHED', 'Published'],
                 ['DRAFT', 'Drafts'],
                 ['CLOSED', 'Closed'],
               ] as [JobFilter, string][]
             ).map(([value, label]) => (
               <button
+                type="button"
                 key={value}
                 onClick={() => setFilter(value)}
                 className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
@@ -373,14 +406,15 @@ function Jobs() {
         ) : filteredJobs.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-5 py-20 text-center">
             <Briefcase size={35} className="mb-3 text-slate-600" />
+
             <h3 className="font-semibold text-slate-300">No jobs found</h3>
+
             <p className="mt-2 text-sm text-slate-500">
               Try changing your search or selected filter.
             </p>
           </div>
         ) : (
           <>
-            {/* Desktop table */}
             <div className="hidden overflow-x-auto lg:block">
               <table className="w-full text-left">
                 <thead className="border-b border-slate-800 bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500">
@@ -398,6 +432,7 @@ function Jobs() {
                     <tr key={job.id} className="transition hover:bg-slate-800/30">
                       <td className="px-5 py-4">
                         <p className="font-semibold text-slate-200">{job.title}</p>
+
                         <p className="mt-1 text-xs text-slate-500">
                           {job.employmentType} · {job.workMode}
                         </p>
@@ -416,9 +451,9 @@ function Jobs() {
 
                       <td className="px-5 py-4">
                         <span
-                          className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusStyles[job.status]}`}
+                          className={`rounded-full border px-3 py-1 text-xs font-semibold ${getStatusStyle(job)}`}
                         >
-                          {job.status}
+                          {getStatusLabel(job)}
                         </span>
                       </td>
 
@@ -429,7 +464,6 @@ function Jobs() {
               </table>
             </div>
 
-            {/* Mobile cards */}
             <div className="space-y-3 p-4 lg:hidden">
               {filteredJobs.map((job) => (
                 <div
@@ -439,15 +473,16 @@ function Jobs() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h3 className="font-semibold text-slate-200">{job.title}</h3>
+
                       <p className="mt-1 text-xs text-slate-500">
                         {getRecruiterName(job.recruiterId)}
                       </p>
                     </div>
 
                     <span
-                      className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${statusStyles[job.status]}`}
+                      className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${getStatusStyle(job)}`}
                     >
-                      {job.status}
+                      {getStatusLabel(job)}
                     </span>
                   </div>
 
@@ -464,7 +499,6 @@ function Jobs() {
         )}
       </section>
 
-      {/* Job details modal */}
       {selectedJob && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
@@ -482,15 +516,18 @@ function Jobs() {
                 <p className="text-xs font-semibold uppercase tracking-wider text-indigo-400">
                   Job Details
                 </p>
+
                 <h2 id="job-details-title" className="mt-2 text-xl font-bold">
                   {selectedJob.title}
                 </h2>
+
                 <p className="mt-1 text-sm text-slate-400">
                   {getRecruiterName(selectedJob.recruiterId)}
                 </p>
               </div>
 
               <button
+                type="button"
                 onClick={() => setSelectedJob(null)}
                 className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
                 aria-label="Close job details"
@@ -502,21 +539,34 @@ function Jobs() {
             <div className="max-h-[65vh] space-y-6 overflow-y-auto p-6">
               <div className="flex flex-wrap gap-2">
                 <span
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusStyles[selectedJob.status]}`}
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${getStatusStyle(selectedJob)}`}
                 >
-                  {selectedJob.status}
+                  {getStatusLabel(selectedJob)}
                 </span>
+
                 <span className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-300">
                   {selectedJob.employmentType}
                 </span>
+
                 <span className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-300">
                   {selectedJob.workMode}
                 </span>
               </div>
 
+              {selectedJob.isArchived && (
+                <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-300">
+                  This job is archived. It is hidden from public listings and cannot receive new
+                  applications.
+                  {selectedJob.archiveReason && (
+                    <p className="mt-2">Reason: {selectedJob.archiveReason}</p>
+                  )}
+                </div>
+              )}
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex gap-3">
                   <MapPin className="mt-1 text-indigo-400" size={18} />
+
                   <div>
                     <p className="text-xs text-slate-500">Location</p>
                     <p className="mt-1 text-sm text-slate-200">{selectedJob.location}</p>
@@ -525,6 +575,7 @@ function Jobs() {
 
                 <div className="flex gap-3">
                   <Users className="mt-1 text-indigo-400" size={18} />
+
                   <div>
                     <p className="text-xs text-slate-500">Openings</p>
                     <p className="mt-1 text-sm text-slate-200">{selectedJob.openings}</p>
@@ -533,6 +584,7 @@ function Jobs() {
 
                 <div className="flex gap-3">
                   <Clock className="mt-1 text-indigo-400" size={18} />
+
                   <div>
                     <p className="text-xs text-slate-500">Experience</p>
                     <p className="mt-1 text-sm text-slate-200">
@@ -543,6 +595,7 @@ function Jobs() {
 
                 <div className="flex gap-3">
                   <Building2 className="mt-1 text-indigo-400" size={18} />
+
                   <div>
                     <p className="text-xs text-slate-500">Salary</p>
                     <p className="mt-1 text-sm text-slate-200">{formatSalary(selectedJob)}</p>
@@ -552,6 +605,7 @@ function Jobs() {
 
               <div>
                 <h3 className="mb-2 text-sm font-semibold text-slate-200">Job Description</h3>
+
                 <p className="whitespace-pre-wrap text-sm leading-7 text-slate-400">
                   {selectedJob.description}
                 </p>
@@ -559,6 +613,7 @@ function Jobs() {
 
               <div>
                 <h3 className="mb-3 text-sm font-semibold text-slate-200">Required Skills</h3>
+
                 <div className="flex flex-wrap gap-2">
                   {selectedJob.skills?.length ? (
                     selectedJob.skills.map((skill, index) => (
@@ -577,28 +632,42 @@ function Jobs() {
             </div>
 
             <div className="flex flex-wrap justify-end gap-2 border-t border-slate-800 p-5">
-              <button
-                onClick={() => handleDelete(selectedJob)}
-                disabled={deletingId === selectedJob.id}
-                className="mr-auto inline-flex items-center gap-2 rounded-lg border border-rose-500/20 px-4 py-2.5 text-sm font-medium text-rose-400 hover:bg-rose-500/10 disabled:opacity-50"
-              >
-                <Trash2 size={15} />
-                Delete Job
-              </button>
+              {selectedJob.isArchived ? (
+                <button
+                  type="button"
+                  onClick={() => void handleRestore(selectedJob)}
+                  disabled={actionId === selectedJob.id}
+                  className="mr-auto inline-flex items-center gap-2 rounded-lg border border-emerald-500/20 px-4 py-2.5 text-sm font-medium text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50"
+                >
+                  {actionId === selectedJob.id ? (
+                    <Loader2 size={15} className="animate-spin" />
+                  ) : (
+                    <RotateCcw size={15} />
+                  )}
+                  Restore Job
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleArchive(selectedJob)}
+                  disabled={actionId === selectedJob.id}
+                  className="mr-auto inline-flex items-center gap-2 rounded-lg border border-amber-500/20 px-4 py-2.5 text-sm font-medium text-amber-400 hover:bg-amber-500/10 disabled:opacity-50"
+                >
+                  {actionId === selectedJob.id ? (
+                    <Loader2 size={15} className="animate-spin" />
+                  ) : (
+                    <Archive size={15} />
+                  )}
+                  Archive Job
+                </button>
+              )}
 
               <button
+                type="button"
                 onClick={() => setSelectedJob(null)}
                 className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800"
               >
                 Close
-              </button>
-
-              <button
-                onClick={() => handleStatusChange(selectedJob, getNextStatus(selectedJob.status))}
-                disabled={updatingId === selectedJob.id}
-                className="rounded-lg bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-50"
-              >
-                {getActionLabel(selectedJob.status)}
               </button>
             </div>
           </div>

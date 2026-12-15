@@ -1,4 +1,4 @@
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import axios from 'axios';
 import api from '../../services/api';
 import { useState } from 'react';
@@ -139,6 +139,13 @@ function Login() {
               </div>
             ))}
           </div>
+          <Link
+            to="/"
+            className="mt-10 inline-flex items-center gap-2 rounded-xl border border-blue-400/40 bg-blue-500/10 px-6 py-3 text-sm font-semibold text-white transition hover:border-blue-400 hover:bg-blue-600"
+          >
+            <ArrowRight size={17} className="rotate-180" />
+            Back to Home
+          </Link>
         </div>
 
         <p className="relative text-xs text-slate-500">
@@ -198,9 +205,12 @@ function Login() {
               <div className="mb-2 flex items-center justify-between">
                 <label className="text-sm font-semibold text-slate-700">Password</label>
 
-                <a href="#" className="text-xs font-semibold text-blue-600 hover:text-blue-700">
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+                >
                   Forgot password?
-                </a>
+                </Link>
               </div>
 
               <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
@@ -257,12 +267,12 @@ function Login() {
             <div className="h-px flex-1 bg-slate-200" />
           </div>
 
-          <a
-            href="/register"
+          <Link
+            to="/register"
             className="block w-full rounded-xl border border-slate-200 bg-white py-3.5 text-center text-sm font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50"
           >
             Create an Account
-          </a>
+          </Link>
 
           <p className="mt-8 text-center text-xs text-slate-400">
             Protected by SkillConnect AI security.

@@ -173,7 +173,6 @@ const MyApplications = () => {
   return (
     <WorkerLayout showSidebar>
       <div className="space-y-6">
-        {/* Page heading */}
         <div>
           <h1 className="text-2xl font-bold text-slate-900">My Applications</h1>
 
@@ -182,15 +181,12 @@ const MyApplications = () => {
           </p>
         </div>
 
-        {/* Success message */}
         {message && (
           <div className="rounded-lg bg-green-50 p-4 text-sm text-green-700">{message}</div>
         )}
 
-        {/* Error message */}
         {error && <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</div>}
 
-        {/* Search and status filter */}
         {!loading && applications.length > 0 && (
           <div className="flex flex-col gap-3 sm:flex-row">
             <div className="relative flex-1">
@@ -224,13 +220,11 @@ const MyApplications = () => {
           </div>
         )}
 
-        {/* Loading */}
         {loading ? (
           <div className="rounded-xl border bg-white p-10 text-center text-slate-500">
             Loading your applications...
           </div>
         ) : applications.length === 0 ? (
-          /* No applications */
           <div className="rounded-xl border bg-white p-10 text-center">
             <Briefcase className="mx-auto mb-3 text-slate-400" size={36} />
 
@@ -242,12 +236,10 @@ const MyApplications = () => {
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Application count */}
             <p className="text-sm text-slate-500">
               Showing {filteredApplications.length} of {applications.length} application(s)
             </p>
 
-            {/* No search results */}
             {filteredApplications.length === 0 ? (
               <div className="rounded-xl border bg-white p-8 text-center">
                 <Search size={32} className="mx-auto mb-3 text-slate-400" />
@@ -259,7 +251,6 @@ const MyApplications = () => {
                 </p>
               </div>
             ) : (
-              /* Application cards */
               filteredApplications.map((application) => {
                 const job = jobsById[application.jobId];
                 const recruiter = recruitersById[application.recruiterId];
@@ -270,7 +261,6 @@ const MyApplications = () => {
                     className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
                   >
                     <div className="flex flex-col justify-between gap-4 sm:flex-row">
-                      {/* Job information */}
                       <div className="space-y-3">
                         <div>
                           <h2 className="font-semibold text-slate-900">
@@ -322,7 +312,6 @@ const MyApplications = () => {
                         </a>
                       </div>
 
-                      {/* Application status and actions */}
                       <div className="flex flex-col items-start gap-3 sm:items-end">
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(
@@ -348,7 +337,6 @@ const MyApplications = () => {
                       </div>
                     </div>
 
-                    {/* Cover letter */}
                     {application.coverLetter && (
                       <div className="mt-4 border-t border-slate-100 pt-4">
                         <p className="text-xs font-semibold uppercase text-slate-500">

@@ -3,6 +3,7 @@ import api from './api';
 export interface ApplyForJobPayload {
   jobId: string;
   resumeUrl: string;
+  atsResumeId: string;
   coverLetter?: string;
 }
 
@@ -20,6 +21,7 @@ export interface MyApplication {
   resumeUrl: string;
   coverLetter?: string;
   status: 'PENDING' | 'SHORTLISTED' | 'REJECTED' | 'INTERVIEW' | 'SELECTED' | 'WITHDRAWN';
+  atsResumeId?: string;
 }
 
 export const applyForJob = async (payload: ApplyForJobPayload): Promise<ApplicationApiResponse> => {
@@ -58,6 +60,7 @@ export interface RecruiterApplication {
   resumeUrl: string;
   coverLetter?: string;
   status: RecruiterApplicationStatus;
+  atsResumeId?: string;
 }
 
 interface RecruiterApplicationsResponse {

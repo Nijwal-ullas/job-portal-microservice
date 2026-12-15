@@ -49,7 +49,6 @@ const WorkerProfilePage = () => {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
-  // Load worker profile
   useEffect(() => {
     let isActive = true;
 
@@ -96,7 +95,6 @@ const WorkerProfilePage = () => {
     };
   }, []);
 
-  // Handle profile form changes
   const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = event.target;
 
@@ -106,7 +104,6 @@ const WorkerProfilePage = () => {
     }));
   };
 
-  // Enter edit mode
   const handleEdit = () => {
     if (!profile) return;
 
@@ -126,7 +123,6 @@ const WorkerProfilePage = () => {
     setIsEditing(true);
   };
 
-  // Cancel profile editing
   const handleCancelEdit = () => {
     if (profile) {
       setForm({
@@ -144,7 +140,6 @@ const WorkerProfilePage = () => {
     }
   };
 
-  // Save profile
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -202,7 +197,6 @@ const WorkerProfilePage = () => {
     }
   };
 
-  // Upload or replace worker resume
   const handleResumeUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
 
@@ -287,7 +281,6 @@ const WorkerProfilePage = () => {
 
         {error && <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</div>}
 
-        {/* PROFILE VIEW MODE */}
         {!showForm && profile && (
           <div className="space-y-6">
             <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -369,7 +362,6 @@ const WorkerProfilePage = () => {
           </div>
         )}
 
-        {/* CREATE / EDIT FORM MODE */}
         {showForm && (
           <form
             onSubmit={handleSubmit}
@@ -513,7 +505,6 @@ const WorkerProfilePage = () => {
           </form>
         )}
 
-        {/* RESUME MANAGEMENT */}
         {profile && (
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center gap-3">

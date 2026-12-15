@@ -3,18 +3,23 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Home from './pages/Home';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
+import VerifyOtp from './pages/auth/VerifyOtp';
+import ForgotPassword from './pages/auth/ForgotPassword';
+import ResetPassword from './pages/auth/ResetPassword';
 import GuestRoute from './routes/GuestRoute';
 
 import WorkerDashboard from './pages/worker/WorkerDashboard';
 import WorkerProfilePage from './pages/worker/WorkerProfile';
 import JobsPage from './pages/worker/JobsPage';
 import MyApplications from './pages/worker/MyApplications';
+import ResumeATS from './pages/worker/ResumeATS';
 
 import RecruiterDashboard from './pages/recruiter/RecruiterDashboard';
 import Applicants from './pages/recruiter/Applicants';
 import CreateJob from './pages/recruiter/CreateJob';
 import MyJobs from './pages/recruiter/MyJobs';
 import EditJob from './pages/recruiter/EditJob';
+import RecruiterProfile from './pages/recruiter/RecruiterProfile';
 
 import AdminDashboard from './pages/admin/AdminDashboard';
 import Workers from './pages/admin/Workers';
@@ -38,6 +43,9 @@ function App() {
           <Route element={<GuestRoute />}>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/verify-otp" element={<VerifyOtp />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['WORKER']} />}>
@@ -45,6 +53,7 @@ function App() {
             <Route path="/worker/jobs" element={<JobsPage />} />
             <Route path="/worker/applications" element={<MyApplications />} />
             <Route path="/worker/profile" element={<WorkerProfilePage />} />
+            <Route path="/worker/resume" element={<ResumeATS />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['RECRUITER']} />}>
@@ -53,6 +62,7 @@ function App() {
             <Route path="/recruiter/jobs/create" element={<CreateJob />} />
             <Route path="/recruiter/jobs" element={<MyJobs />} />
             <Route path="/recruiter/jobs/:id/edit" element={<EditJob />} />
+            <Route path="/recruiter/profile" element={<RecruiterProfile />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>

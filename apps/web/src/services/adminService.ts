@@ -32,7 +32,6 @@ interface RecruiterResponse {
 
 export const getAllRecruiters = async (): Promise<AdminRecruiter[]> => {
   const response = await api.get<RecruitersResponse>('/admin/recruiters');
-
   return response.data.data;
 };
 
@@ -69,7 +68,6 @@ interface WorkerResponse {
 
 export const getAllWorkers = async (): Promise<AdminWorker[]> => {
   const response = await api.get<WorkersResponse>('/auth/admin/workers');
-
   return response.data.data;
 };
 
@@ -128,7 +126,7 @@ export interface AdminWorkerApplication {
 interface WorkerApplicationsResponse {
   success: boolean;
   message: string;
-  data: AdminWorkerApplication[];
+  data: (AdminWorkerApplication | { props: AdminWorkerApplication })[];
 }
 
 export const getWorkerApplicationsByUserId = async (
@@ -138,7 +136,11 @@ export const getWorkerApplicationsByUserId = async (
     `/applications/admin/workers/${workerId}/applications`
   );
 
-  return response.data.data;
+  return response.data.data.map((item) => {
+    const application = 'props' in item ? item.props : item;
+
+    return { ...application };
+  });
 };
 
 interface AllApplicationsResponse {
@@ -152,11 +154,7 @@ export const getAllApplicationsForAdmin = async (): Promise<AdminWorkerApplicati
 
   return response.data.data.map((item) => {
     const application = 'props' in item ? item.props : item;
-
-    return {
-      ...application,
-      id: application.id,
-    };
+    return { ...application };
   });
 };
 
@@ -177,6 +175,10 @@ export interface AdminJob {
   skills: string[];
   openings: number;
   status: AdminJobStatus;
+  isArchived?: boolean;
+  archivedAt?: string;
+  archivedBy?: string;
+  archiveReason?: string;
 }
 
 interface AdminJobEntityResponse {
@@ -191,16 +193,13 @@ interface AdminJobsResponse {
   data: (AdminJob | AdminJobEntityResponse)[];
 }
 
-interface JobResponse {
-  success: boolean;
-  message?: string;
-  data: AdminJob;
-}
-
 export const getJobById = async (jobId: string): Promise<AdminJob> => {
-  const response = await api.get<JobResponse>(`/jobs/${jobId}`);
+  const response = await api.get<{ success: boolean; data: AdminJob | AdminJobEntityResponse }>(
+    `/jobs/${jobId}`
+  );
 
-  return response.data.data;
+  const job = response.data.data;
+  return 'props' in job ? job.props : job;
 };
 
 export const getAllJobsForAdmin = async (): Promise<AdminJob[]> => {
@@ -208,23 +207,14 @@ export const getAllJobsForAdmin = async (): Promise<AdminJob[]> => {
 
   return response.data.data.map((item) => {
     const job = 'props' in item ? item.props : item;
-
-    return {
-      ...job,
-      id: job.id,
-    };
+    return { ...job };
   });
-};
-
-export const updateAdminJobStatus = async (
-  jobId: string,
-  status: AdminJobStatus
-): Promise<AdminJob> => {
-  const response = await api.patch<JobResponse>(`/jobs/admin/${jobId}/status`, { status });
-
-  return response.data.data;
 };
 
 export const deleteAdminJob = async (jobId: string): Promise<void> => {
   await api.delete(`/jobs/admin/${jobId}`);
+};
+
+export const restoreAdminJob = async (jobId: string): Promise<void> => {
+  await api.patch(`/jobs/admin/${jobId}/restore`);
 };

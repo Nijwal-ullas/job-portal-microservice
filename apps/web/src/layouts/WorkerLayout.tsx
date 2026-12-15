@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
-import WorkerHeader from '../components/worker/WorkerHeader';
+import WorkerHeader from '../components/common/AppHeader';
 import WorkerSidebar from '../components/worker/WorkerSidebar';
-import WorkerFooter from '../components/worker/WorkerFooter';
+import WorkerFooter from '../components/common/AppFooter';
 
 interface WorkerLayoutProps {
   children: ReactNode;

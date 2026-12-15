@@ -82,7 +82,6 @@ function Recruiters() {
     }
   };
 
-  // Recruiter statistics
   const stats = useMemo(
     () => ({
       total: recruiters.length,
@@ -93,7 +92,6 @@ function Recruiters() {
     [recruiters]
   );
 
-  // Search and filter recruiters
   const filteredRecruiters = useMemo(() => {
     const query = search.trim().toLowerCase();
 
@@ -111,7 +109,6 @@ function Recruiters() {
     });
   }, [recruiters, filter, search]);
 
-  // Approve or reject recruiter
   const handleApproval = async (
     recruiter: AdminRecruiter,
     approvalStatus: RecruiterApprovalStatus
@@ -143,7 +140,6 @@ function Recruiters() {
     }
   };
 
-  // Status badge styles
   const getStatusStyle = (status: RecruiterApprovalStatus) => {
     switch (status) {
       case 'APPROVED':
@@ -169,7 +165,6 @@ function Recruiters() {
 
   return (
     <div className="space-y-7 text-slate-200">
-      {/* Page heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="text-sm font-medium text-blue-400">PLATFORM MANAGEMENT</p>
@@ -192,7 +187,6 @@ function Recruiters() {
         </button>
       </div>
 
-      {/* Statistics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Total Recruiters"
@@ -223,7 +217,6 @@ function Recruiters() {
         />
       </div>
 
-      {/* Error notification */}
       {error && (
         <div className="flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">
           <AlertCircle size={18} />
@@ -231,7 +224,6 @@ function Recruiters() {
         </div>
       )}
 
-      {/* Success notification */}
       {successMessage && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-400">
           {successMessage}
@@ -246,9 +238,7 @@ function Recruiters() {
         </div>
       )}
 
-      {/* Recruiter management */}
       <section className="overflow-hidden rounded-2xl border border-slate-800 bg-[#111c32]">
-        {/* Search and filters */}
         <div className="space-y-5 border-b border-slate-800 p-5 sm:p-6">
           <div>
             <h2 className="text-lg font-semibold text-white">Company Directory</h2>
@@ -293,7 +283,6 @@ function Recruiters() {
           </div>
         </div>
 
-        {/* Recruiter table */}
         {loading ? (
           <div className="flex min-h-64 items-center justify-center gap-3 text-slate-400">
             <Loader2 size={22} className="animate-spin text-blue-400" />
@@ -416,7 +405,6 @@ function Recruiters() {
         )}
       </section>
 
-      {/* Information panel */}
       <div className="flex items-start gap-3 rounded-xl border border-blue-500/20 bg-blue-500/5 p-4">
         <ShieldCheck size={20} className="mt-0.5 shrink-0 text-blue-400" />
 

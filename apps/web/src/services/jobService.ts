@@ -19,6 +19,10 @@ export interface Job {
   skills: string[];
   openings: number;
   status: 'DRAFT' | 'PUBLISHED' | 'CLOSED';
+  isArchived?: boolean;
+  archivedAt?: string;
+  archivedBy?: string;
+  archiveReason?: string;
 }
 
 interface JobEntityResponse {

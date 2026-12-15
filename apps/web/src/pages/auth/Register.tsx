@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import api from '../../services/api';
 import axios from 'axios';
 import { useState } from 'react';
@@ -27,15 +27,16 @@ function Register() {
 
   const [error, setError] = useState('');
 
+  const [loading, setLoading] = useState(false);
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     setError('');
 
     const formData = new FormData(event.currentTarget);
 
-    const name = formData.get('name') as string;
-    const email = formData.get('email') as string;
+    const name = (formData.get('name') as string).trim();
+    const email = (formData.get('email') as string).trim().toLowerCase();
     const password = formData.get('password') as string;
     const confirmPassword = formData.get('confirmPassword') as string;
 
@@ -44,17 +45,25 @@ function Register() {
       return;
     }
 
+    if (password.length < 8) {
+      setError('Password must contain at least 8 characters');
+      return;
+    }
+
     try {
-      const response = await api.post('/auth/register', {
+      setLoading(true);
+
+      await api.post('/auth/register', {
         name,
         email,
         password,
         role,
       });
 
-      navigate('/login', {
+      navigate('/verify-otp', {
         state: {
-          successMessage: response.data.message,
+          email,
+          purpose: 'REGISTRATION',
         },
       });
     } catch (error: unknown) {
@@ -63,6 +72,8 @@ function Register() {
       } else {
         setError('Something went wrong. Please try again.');
       }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -115,6 +126,13 @@ function Register() {
               </div>
             ))}
           </div>
+          <Link
+            to="/"
+            className="mt-10 inline-flex items-center gap-2 rounded-xl border border-blue-400/40 bg-blue-500/10 px-6 py-3 text-sm font-semibold text-white transition hover:border-blue-400 hover:bg-blue-600"
+          >
+            <ArrowRight size={17} className="rotate-180" />
+            Back to Home
+          </Link>
         </div>
 
         <p className="relative text-xs text-slate-500">
@@ -325,9 +343,11 @@ function Register() {
             )}
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Create Account <ArrowRight size={17} />
+              {loading ? 'Creating account...' : 'Continue to verification'}
+              {!loading && <ArrowRight size={17} />}
             </button>
           </form>
 

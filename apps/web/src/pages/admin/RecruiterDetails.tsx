@@ -35,7 +35,6 @@ function RecruiterDetails() {
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
-  // Load recruiter details
   useEffect(() => {
     let isMounted = true;
 
@@ -80,7 +79,6 @@ function RecruiterDetails() {
     };
   }, [id]);
 
-  // Approve or reject recruiter
   const handleApproval = async (approvalStatus: RecruiterApprovalStatus) => {
     if (!recruiter) return;
 
@@ -169,7 +167,6 @@ function RecruiterDetails() {
 
   return (
     <div className="space-y-7 text-slate-200">
-      {/* Back navigation */}
       <button
         type="button"
         onClick={() => navigate('/admin/recruiters')}
@@ -179,7 +176,6 @@ function RecruiterDetails() {
         Back to Recruiters
       </button>
 
-      {/* Error */}
       {error && (
         <div className="flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">
           <AlertCircle size={18} />
@@ -187,7 +183,6 @@ function RecruiterDetails() {
         </div>
       )}
 
-      {/* Success */}
       {successMessage && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-400">
           {successMessage}
@@ -197,7 +192,6 @@ function RecruiterDetails() {
         </div>
       )}
 
-      {/* Company heading */}
       <section className="rounded-2xl border border-slate-800 bg-[#111c32] p-6 sm:p-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
           <div className="flex items-start gap-4">
@@ -233,7 +227,6 @@ function RecruiterDetails() {
             </div>
           </div>
 
-          {/* Admin actions */}
           <div className="flex flex-wrap gap-3">
             {recruiter.approvalStatus !== 'APPROVED' && (
               <button
@@ -262,9 +255,7 @@ function RecruiterDetails() {
         </div>
       </section>
 
-      {/* Company and recruiter information */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        {/* Company information */}
         <section className="rounded-2xl border border-slate-800 bg-[#111c32] p-6">
           <div className="mb-6 flex items-center gap-3">
             <div className="rounded-xl bg-blue-500/10 p-2.5 text-blue-400">
@@ -300,7 +291,6 @@ function RecruiterDetails() {
           </div>
         </section>
 
-        {/* Recruiter contact information */}
         <section className="rounded-2xl border border-slate-800 bg-[#111c32] p-6">
           <div className="mb-6 flex items-center gap-3">
             <div className="rounded-xl bg-purple-500/10 p-2.5 text-purple-400">
@@ -338,7 +328,6 @@ function RecruiterDetails() {
         </section>
       </div>
 
-      {/* Verification information */}
       <section className="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-6">
         <div className="flex items-start gap-3">
           <ShieldCheck size={22} className="mt-0.5 shrink-0 text-blue-400" />
@@ -355,7 +344,6 @@ function RecruiterDetails() {
         </div>
       </section>
 
-      {/* Refresh details */}
       <div className="flex justify-end">
         <button
           type="button"

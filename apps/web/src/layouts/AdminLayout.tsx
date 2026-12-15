@@ -8,7 +8,6 @@ import {
   ClipboardList,
   UserCircle,
   LogOut,
-  ExternalLink,
 } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth';
@@ -30,7 +29,7 @@ const navigation = [
     icon: Building2,
   },
   {
-    label: 'Job Approvals',
+    label: 'Jobs Management',
     path: '/admin/jobs',
     icon: BriefcaseBusiness,
   },
@@ -51,7 +50,6 @@ const AdminLayout = () => {
 
   return (
     <div className="min-h-screen bg-[#0b1224] text-slate-100">
-      {/* Top Header */}
       <header className="sticky top-0 z-50 border-b border-slate-800 bg-[#070d1d]">
         <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4 px-5 py-4">
           <div className="flex items-center gap-3">
@@ -71,16 +69,6 @@ const AdminLayout = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            <a
-              href="/"
-              target="_blank"
-              rel="noreferrer"
-              className="hidden items-center gap-1 text-xs text-slate-400 transition hover:text-white md:flex"
-            >
-              Public Portal
-              <ExternalLink size={13} />
-            </a>
-
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold">{user?.name || 'Administrator'}</p>
               <p className="text-[10px] text-blue-400">Super Administrator</p>
@@ -97,7 +85,6 @@ const AdminLayout = () => {
         </div>
       </header>
 
-      {/* Admin Navigation */}
       <div className="border-b border-slate-800 bg-[#0b1224]">
         <nav className="mx-auto flex max-w-[1500px] gap-2 overflow-x-auto px-5 py-3">
           {navigation.map((item) => {
@@ -124,12 +111,10 @@ const AdminLayout = () => {
         </nav>
       </div>
 
-      {/* Page Content */}
       <main className="mx-auto min-h-[calc(100vh-145px)] max-w-[1500px] px-5 py-7">
         <Outlet />
       </main>
 
-      {/* Footer */}
       <footer className="border-t border-slate-800 bg-[#070d1d] px-5 py-4 text-center">
         <p className="text-[11px] text-slate-500">
           JobPortal Administration Network · Secure Operations Control
