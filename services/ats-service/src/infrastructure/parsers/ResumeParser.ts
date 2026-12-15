@@ -1,0 +1,55 @@
+import mammoth from 'mammoth';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+
+export class ResumeParser {
+  async extractText(buffer: Buffer, mimeType: string): Promise<string> {
+    let extractedText: string;
+
+    if (mimeType === 'application/pdf') {
+      if (buffer.subarray(0, 5).toString() !== '%PDF-') {
+        throw new Error('Invalid PDF file');
+      }
+
+      const pdfDocument = await getDocument({
+        data: new Uint8Array(buffer),
+        useSystemFonts: true,
+      }).promise;
+
+      const pages: string[] = [];
+
+      for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber++) {
+        const page = await pdfDocument.getPage(pageNumber);
+        const content = await page.getTextContent();
+
+        const pageText = content.items.map((item) => ('str' in item ? item.str : '')).join(' ');
+
+        pages.push(pageText);
+      }
+
+      extractedText = pages.join(' ');
+    } else if (
+      mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ) {
+      if (buffer.subarray(0, 2).toString() !== 'PK') {
+        throw new Error('Invalid DOCX file');
+      }
+
+      const result = await mammoth.extractRawText({ buffer });
+      extractedText = result.value;
+    } else {
+      throw new Error('Only PDF and DOCX files are supported');
+    }
+
+    const cleanedText = extractedText.replace(/\s+/g, ' ').trim();
+
+    if (cleanedText.length < 50) {
+      throw new Error('Unable to extract enough text. Please upload a readable resume.');
+    }
+
+    if (cleanedText.length > 100_000) {
+      throw new Error('Resume text is too large to process');
+    }
+
+    return cleanedText;
+  }
+}
