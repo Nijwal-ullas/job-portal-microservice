@@ -9,7 +9,8 @@ import type { ChangeJobStatus } from '../../application/use-cases/ChangeJobStatu
 import type { DeleteJob } from '../../application/use-cases/DeleteJob.js';
 import type { GetAllJobsForAdmin } from '../../application/use-cases/GetAllJobsForAdmin.js';
 import type { AdminChangeJobStatus } from '../../application/use-cases/AdminChangeJobStatus.js';
-import type { AdminDeleteJob } from '../../application/use-cases/AdminDeleteJob.js';
+import type { AdminArchiveJob } from '../../application/use-cases/AdminArchiveJob.js';
+import type { AdminRestoreJob } from '../../application/use-cases/AdminRestoreJob.js';
 
 export class JobController {
   constructor(
@@ -22,7 +23,8 @@ export class JobController {
     private readonly deleteJob: DeleteJob,
     private readonly getAllJobsForAdmin: GetAllJobsForAdmin,
     private readonly adminChangeJobStatus: AdminChangeJobStatus,
-    private readonly adminDeleteJob: AdminDeleteJob
+    private readonly adminArchiveJob: AdminArchiveJob,
+    private readonly adminRestoreJob: AdminRestoreJob
   ) {}
 
   create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -224,6 +226,7 @@ export class JobController {
   adminRemove = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const jobId = req.params.id;
+      const adminId = res.locals.user.userId;
 
       if (typeof jobId !== 'string') {
         res.status(400).json({
@@ -233,11 +236,40 @@ export class JobController {
         return;
       }
 
-      await this.adminDeleteJob.execute({ jobId });
+      const job = await this.adminArchiveJob.execute({
+        jobId,
+        adminId,
+        reason: req.body.reason,
+      });
 
       res.status(200).json({
         success: true,
-        message: 'Job deleted successfully by Admin',
+        message: 'Job archived successfully',
+        data: job,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  adminRestore = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const jobId = req.params.id;
+
+      if (typeof jobId !== 'string') {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid job ID',
+        });
+        return;
+      }
+
+      const job = await this.adminRestoreJob.execute({ jobId });
+
+      res.status(200).json({
+        success: true,
+        message: 'Job restored successfully',
+        data: job,
       });
     } catch (error) {
       next(error);

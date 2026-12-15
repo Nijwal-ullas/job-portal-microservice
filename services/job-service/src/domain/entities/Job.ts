@@ -19,6 +19,10 @@ interface JobProps {
   skills: string[];
   openings: number;
   status: JobStatus;
+  isArchived?: boolean;
+  archivedAt?: Date;
+  archivedBy?: string;
+  archiveReason?: string;
 }
 
 export class Job {
@@ -59,10 +63,12 @@ export class Job {
 
     return new Job({
       ...props,
+      isArchived: props.isArchived ?? false,
       title: props.title.trim(),
       description: props.description.trim(),
       location: props.location.trim(),
       skills: [...props.skills],
+      archiveReason: props.archiveReason?.trim(),
     });
   }
 
@@ -120,5 +126,21 @@ export class Job {
 
   get status(): JobStatus {
     return this.props.status;
+  }
+
+  get isArchived(): boolean {
+    return this.props.isArchived ?? false;
+  }
+
+  get archivedAt(): Date | undefined {
+    return this.props.archivedAt;
+  }
+
+  get archivedBy(): string | undefined {
+    return this.props.archivedBy;
+  }
+
+  get archiveReason(): string | undefined {
+    return this.props.archiveReason;
   }
 }

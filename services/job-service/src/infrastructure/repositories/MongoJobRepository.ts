@@ -19,6 +19,10 @@ export class MongoJobRepository implements JobRepository {
       skills: doc.skills,
       openings: doc.openings,
       status: doc.status,
+      isArchived: doc.isArchived ?? false,
+      archivedAt: doc.archivedAt,
+      archivedBy: doc.archivedBy,
+      archiveReason: doc.archiveReason,
     });
   }
 
@@ -37,6 +41,10 @@ export class MongoJobRepository implements JobRepository {
       skills: job.skills,
       openings: job.openings,
       status: job.status,
+      isArchived: job.isArchived,
+      archivedAt: job.archivedAt,
+      archivedBy: job.archivedBy,
+      archiveReason: job.archiveReason,
     });
 
     return this.toDomain(doc);
@@ -49,7 +57,10 @@ export class MongoJobRepository implements JobRepository {
   }
 
   async findAll(): Promise<Job[]> {
-    const docs = await JobModel.find({ status: 'PUBLISHED' });
+    const docs = await JobModel.find({
+      status: 'PUBLISHED',
+      isArchived: { $ne: true },
+    });
 
     return docs.map((doc) => this.toDomain(doc));
   }
@@ -77,6 +88,10 @@ export class MongoJobRepository implements JobRepository {
         skills: job.skills,
         openings: job.openings,
         status: job.status,
+        isArchived: job.isArchived,
+        archivedAt: job.archivedAt,
+        archivedBy: job.archivedBy,
+        archiveReason: job.archiveReason,
       },
       { new: true, runValidators: true }
     );

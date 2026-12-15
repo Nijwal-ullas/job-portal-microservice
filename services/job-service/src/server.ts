@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 
 import { connectDatabase } from './infrastructure/database/connection.js';
 import { MongoJobRepository } from './infrastructure/repositories/MongoJobRepository.js';
+import { HttpApplicationServiceClient } from './infrastructure/clients/HttpApplicationServiceClient.js';
 
 import { CreateJob } from './application/use-cases/CreateJob.js';
 import { GetJobById } from './application/use-cases/GetJobById.js';
@@ -13,7 +14,8 @@ import { ChangeJobStatus } from './application/use-cases/ChangeJobStatus.js';
 import { DeleteJob } from './application/use-cases/DeleteJob.js';
 import { GetAllJobsForAdmin } from './application/use-cases/GetAllJobsForAdmin.js';
 import { AdminChangeJobStatus } from './application/use-cases/AdminChangeJobStatus.js';
-import { AdminDeleteJob } from './application/use-cases/AdminDeleteJob.js';
+import { AdminArchiveJob } from './application/use-cases/AdminArchiveJob.js';
+import { AdminRestoreJob } from './application/use-cases/AdminRestoreJob.js';
 
 import { JobController } from './presentation/controllers/JobController.js';
 import { authenticate } from './presentation/middlewares/authenticate.js';
@@ -27,16 +29,19 @@ app.use(express.json());
 
 const jobRepository = new MongoJobRepository();
 
+const applicationServiceClient = new HttpApplicationServiceClient();
+
 const createJob = new CreateJob(jobRepository);
 const getJobById = new GetJobById(jobRepository);
 const getAllJobs = new GetAllJobs(jobRepository);
 const getRecruiterJobs = new GetRecruiterJobs(jobRepository);
 const updateJob = new UpdateJob(jobRepository);
-const changeJobStatus = new ChangeJobStatus(jobRepository);
+const changeJobStatus = new ChangeJobStatus(jobRepository, applicationServiceClient);
 const deleteJob = new DeleteJob(jobRepository);
 const getAllJobsForAdmin = new GetAllJobsForAdmin(jobRepository);
 const adminChangeJobStatus = new AdminChangeJobStatus(jobRepository);
-const adminDeleteJob = new AdminDeleteJob(jobRepository);
+const adminArchiveJob = new AdminArchiveJob(jobRepository);
+const adminRestoreJob = new AdminRestoreJob(jobRepository);
 
 const jobController = new JobController(
   createJob,
@@ -48,7 +53,8 @@ const jobController = new JobController(
   deleteJob,
   getAllJobsForAdmin,
   adminChangeJobStatus,
-  adminDeleteJob
+  adminArchiveJob,
+  adminRestoreJob
 );
 
 const jobRoutes = createJobRoutes(jobController, authenticate);

@@ -31,9 +31,21 @@ export class UpdateJob {
       throw new Error('You are not allowed to update this job');
     }
 
+    if (existingJob.isArchived) {
+      throw new Error('This job is archived and cannot be edited');
+    }
+
+    if (existingJob.status === 'CLOSED') {
+      throw new Error('A closed job cannot be edited');
+    }
+
     const updatedJob = Job.create({
       ...input,
       status: existingJob.status,
+      isArchived: existingJob.isArchived,
+      archivedAt: existingJob.archivedAt,
+      archivedBy: existingJob.archivedBy,
+      archiveReason: existingJob.archiveReason,
     });
 
     return this.jobRepository.update(updatedJob);

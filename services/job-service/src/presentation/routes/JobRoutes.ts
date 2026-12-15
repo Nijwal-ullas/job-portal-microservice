@@ -33,5 +33,7 @@ export const createJobRoutes = (
 
   router.delete('/admin/:id', authenticate, authorizeRole('ADMIN'), controller.adminRemove);
 
+  router.patch('/admin/:id/restore', authenticate, authorizeRole('ADMIN'), controller.adminRestore);
+
   return router;
 };

@@ -32,6 +32,10 @@ export class AdminChangeJobStatus {
       skills: existingJob.skills,
       openings: existingJob.openings,
       status: input.status,
+      isArchived: existingJob.isArchived,
+      archivedAt: existingJob.archivedAt,
+      archivedBy: existingJob.archivedBy,
+      archiveReason: existingJob.archiveReason,
     });
 
     return this.jobRepository.update(updatedJob);

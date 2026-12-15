@@ -14,6 +14,10 @@ export interface JobDocument extends Document {
   skills: string[];
   openings: number;
   status: 'DRAFT' | 'PUBLISHED' | 'CLOSED';
+  isArchived: boolean;
+  archivedAt?: Date;
+  archivedBy?: string;
+  archiveReason?: string;
 }
 
 const jobSchema = new Schema<JobDocument>(
@@ -42,6 +46,24 @@ const jobSchema = new Schema<JobDocument>(
       type: String,
       enum: ['DRAFT', 'PUBLISHED', 'CLOSED'],
       default: 'DRAFT',
+    },
+    isArchived: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    archivedAt: {
+      type: Date,
+      default: undefined,
+    },
+    archivedBy: {
+      type: String,
+      default: undefined,
+    },
+    archiveReason: {
+      type: String,
+      trim: true,
+      default: undefined,
     },
   },
   { timestamps: true }

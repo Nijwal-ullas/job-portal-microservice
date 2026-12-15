@@ -35,7 +35,7 @@ export class CreateJob {
       salaryMax: input.salaryMax,
       skills: input.skills,
       openings: input.openings,
-      status: 'DRAFT',
+      status: 'PUBLISHED',
     });
 
     return this.jobRepository.save(job);
