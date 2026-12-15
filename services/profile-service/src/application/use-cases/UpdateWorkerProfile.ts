@@ -10,6 +10,7 @@ interface UpdateWorkerProfileInput {
   location?: string;
   bio?: string;
   resumeUrl?: string;
+  atsResumeId?: string;
 }
 
 export class UpdateWorkerProfile {
@@ -32,6 +33,7 @@ export class UpdateWorkerProfile {
       location: input.location ?? existingProfile.location,
       bio: input.bio ?? existingProfile.bio,
       resumeUrl: input.resumeUrl ?? existingProfile.resumeUrl,
+      atsResumeId: input.atsResumeId ?? existingProfile.atsResumeId,
     });
 
     return this.workerProfileRepository.update(updatedProfile);

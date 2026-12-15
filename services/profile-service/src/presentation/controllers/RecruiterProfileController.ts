@@ -1,8 +1,24 @@
 import type { Request, Response } from 'express';
+
 import type { CreateRecruiterProfile } from '../../application/use-cases/CreateRecruiterProfile.js';
 import type { GetRecruiterProfile } from '../../application/use-cases/GetRecruiterProfile.js';
 import type { UpdateRecruiterProfile } from '../../application/use-cases/UpdateRecruiterProfile.js';
 import type { GetPublicRecruiterProfile } from '../../application/use-cases/GetPublicRecruiterProfile.js';
+import type { RecruiterProfile } from '../../domain/entities/RecruiterProfile.js';
+
+const toRecruiterProfileResponse = (profile: RecruiterProfile) => ({
+  id: profile.id,
+  userId: profile.userId,
+  companyName: profile.companyName,
+  recruiterName: profile.recruiterName,
+  companyEmail: profile.companyEmail,
+  phone: profile.phone,
+  website: profile.website,
+  industry: profile.industry,
+  description: profile.description,
+  location: profile.location,
+  approvalStatus: profile.approvalStatus,
+});
 
 export class RecruiterProfileController {
   constructor(
@@ -23,8 +39,8 @@ export class RecruiterProfileController {
 
       res.status(201).json({
         success: true,
-        message: 'Recruiter profile created successfully',
-        data: profile,
+        message: 'Recruiter profile created successfully. Awaiting admin approval.',
+        data: toRecruiterProfileResponse(profile),
       });
     } catch (error) {
       res.status(400).json({
@@ -34,7 +50,7 @@ export class RecruiterProfileController {
     }
   };
 
-  get = async (req: Request, res: Response): Promise<void> => {
+  get = async (_req: Request, res: Response): Promise<void> => {
     try {
       const userId = res.locals.user.userId;
 
@@ -42,7 +58,7 @@ export class RecruiterProfileController {
 
       res.status(200).json({
         success: true,
-        data: profile,
+        data: toRecruiterProfileResponse(profile),
       });
     } catch (error) {
       res.status(404).json({
@@ -63,8 +79,8 @@ export class RecruiterProfileController {
 
       res.status(200).json({
         success: true,
-        message: 'Recruiter profile updated successfully',
-        data: profile,
+        message: 'Recruiter profile updated successfully. Approval status remains unchanged.',
+        data: toRecruiterProfileResponse(profile),
       });
     } catch (error) {
       res.status(400).json({

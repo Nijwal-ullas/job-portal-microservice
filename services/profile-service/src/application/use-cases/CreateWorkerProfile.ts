@@ -10,6 +10,7 @@ interface CreateWorkerProfileInput {
   location: string;
   bio: string;
   resumeUrl?: string;
+  atsResumeId?: string;
 }
 
 export class CreateWorkerProfile {

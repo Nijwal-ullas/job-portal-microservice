@@ -8,6 +8,7 @@ interface WorkerProfileProps {
   location: string;
   bio: string;
   resumeUrl?: string;
+  atsResumeId?: string;
 }
 
 export class WorkerProfile {
@@ -68,5 +69,9 @@ export class WorkerProfile {
 
   get resumeUrl(): string | undefined {
     return this.props.resumeUrl;
+  }
+
+  get atsResumeId(): string | undefined {
+    return this.props.atsResumeId;
   }
 }

@@ -25,6 +25,7 @@ export class WorkerProfileController {
       location: profile.location,
       bio: profile.bio,
       resumeUrl: profile.resumeUrl,
+      atsResumeId: profile.atsResumeId,
     };
   }
 
@@ -111,9 +112,20 @@ export class WorkerProfileController {
         return;
       }
 
+      const atsResumeId = req.body.atsResumeId;
+
+      if (typeof atsResumeId !== 'string' || !atsResumeId.trim()) {
+        res.status(400).json({
+          success: false,
+          message: 'ATS resume ID is required',
+        });
+        return;
+      }
+
       const profile = await this.uploadWorkerResume.execute({
         userId,
         fileBuffer: req.file.buffer,
+        atsResumeId,
       });
 
       res.status(200).json({
@@ -133,12 +145,70 @@ export class WorkerProfileController {
 
   getByUserId = async (req: Request, res: Response): Promise<void> => {
     try {
+      const recruiter = res.locals.user as { userId: string; role: string } | undefined;
+
+      if (!recruiter || recruiter.role !== 'RECRUITER') {
+        res.status(403).json({
+          success: false,
+          message: 'Recruiter access required',
+        });
+        return;
+      }
+
       const userId = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
 
       if (!userId) {
         res.status(400).json({
           success: false,
           message: 'Worker user ID is required',
+        });
+        return;
+      }
+
+      const applicationServiceUrl = process.env.APPLICATION_SERVICE_URL ?? 'http://localhost:4030';
+
+      const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
+
+      if (!internalSecret) {
+        throw new Error('INTERNAL_SERVICE_SECRET is not configured');
+      }
+
+      const response = await fetch(
+        `${applicationServiceUrl.replace(/\/$/, '')}/internal/recruiters/${encodeURIComponent(recruiter.userId)}/workers/${encodeURIComponent(userId)}/access`,
+        {
+          method: 'GET',
+          headers: {
+            'x-internal-service-secret': internalSecret,
+          },
+          signal: AbortSignal.timeout(5000),
+        }
+      );
+
+      if (response.status === 404) {
+        res.status(403).json({
+          success: false,
+          message: 'You are not authorized to view this worker profile',
+        });
+        return;
+      }
+
+      if (!response.ok) {
+        res.status(503).json({
+          success: false,
+          message: 'Unable to verify applicant access',
+        });
+        return;
+      }
+
+      const verification = (await response.json()) as {
+        success: boolean;
+        data?: { authorized: boolean };
+      };
+
+      if (!verification.success || !verification.data?.authorized) {
+        res.status(403).json({
+          success: false,
+          message: 'You are not authorized to view this worker profile',
         });
         return;
       }
@@ -150,9 +220,11 @@ export class WorkerProfileController {
         data: this.toResponse(profile),
       });
     } catch (error) {
-      res.status(404).json({
+      console.error('Recruiter worker profile access error:', error);
+
+      res.status(503).json({
         success: false,
-        message: error instanceof Error ? error.message : 'Something went wrong',
+        message: 'Unable to retrieve worker profile',
       });
     }
   };

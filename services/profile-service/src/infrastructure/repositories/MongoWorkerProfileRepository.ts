@@ -13,6 +13,7 @@ export class MongoWorkerProfileRepository implements WorkerProfileRepository {
     location: string;
     bio: string;
     resumeUrl?: string;
+    atsResumeId?: string;
   }): WorkerProfile {
     return WorkerProfile.create({
       id: document.id,
@@ -24,6 +25,7 @@ export class MongoWorkerProfileRepository implements WorkerProfileRepository {
       location: document.location,
       bio: document.bio,
       resumeUrl: document.resumeUrl,
+      atsResumeId: document.atsResumeId,
     });
   }
 
@@ -37,6 +39,7 @@ export class MongoWorkerProfileRepository implements WorkerProfileRepository {
       location: profile.location,
       bio: profile.bio,
       resumeUrl: profile.resumeUrl,
+      atsResumeId: profile.atsResumeId,
     });
 
     return this.toDomain(savedProfile);
@@ -78,6 +81,7 @@ export class MongoWorkerProfileRepository implements WorkerProfileRepository {
         location: profile.location,
         bio: profile.bio,
         resumeUrl: profile.resumeUrl,
+        atsResumeId: profile.atsResumeId,
       },
       { new: true, runValidators: true }
     );

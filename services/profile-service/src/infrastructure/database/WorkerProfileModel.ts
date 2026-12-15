@@ -9,6 +9,7 @@ export interface WorkerProfileDocument extends Document {
   location: string;
   bio: string;
   resumeUrl?: string;
+  atsResumeId?: string;
 }
 
 const workerProfileSchema = new Schema<WorkerProfileDocument>(
@@ -45,6 +46,9 @@ const workerProfileSchema = new Schema<WorkerProfileDocument>(
       required: true,
     },
     resumeUrl: {
+      type: String,
+    },
+    atsResumeId: {
       type: String,
     },
   },
