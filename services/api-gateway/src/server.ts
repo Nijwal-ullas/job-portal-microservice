@@ -28,6 +28,7 @@ const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://localhost:4015'
 const PROFILE_SERVICE_URL = process.env.PROFILE_SERVICE_URL || 'http://localhost:4020';
 const JOB_SERVICE_URL = process.env.JOB_SERVICE_URL || 'http://localhost:4025';
 const APPLICATION_URL = process.env.APPLICATION_URL || 'http://localhost:4030';
+const ATS_SERVICE_URL = process.env.ATS_SERVICE_URL || 'http://localhost:4040';
 
 app.use('/api/auth/me', authenticate);
 
@@ -36,9 +37,7 @@ app.use(
   createProxyMiddleware({
     target: AUTH_SERVICE_URL,
     changeOrigin: true,
-    pathRewrite: {
-      '^/': '/auth/',
-    },
+    pathRewrite: (path) => `/auth${path}`,
   })
 );
 
@@ -79,6 +78,15 @@ app.use(
   createProxyMiddleware({
     target: `${APPLICATION_URL}/applications`,
     changeOrigin: true,
+  })
+);
+
+app.use(
+  '/api/ats',
+  createProxyMiddleware({
+    target: ATS_SERVICE_URL,
+    changeOrigin: true,
+    pathRewrite: (path) => path.replace(/^\/api\/ats/, ''),
   })
 );
 
