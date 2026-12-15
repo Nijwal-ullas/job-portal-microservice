@@ -109,4 +109,13 @@ export class MongoUserRepository implements UserRepository {
       suspensionReason: user.suspensionReason ?? null,
     });
   }
+
+  async updatePassword(email: string, hashedPassword: string): Promise<boolean> {
+    const result = await UserModel.updateOne(
+      { email: email.trim().toLowerCase() },
+      { $set: { password: hashedPassword } }
+    );
+
+    return result.modifiedCount === 1;
+  }
 }

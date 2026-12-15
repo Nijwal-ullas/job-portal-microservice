@@ -21,5 +21,11 @@ export const createAuthRoutes = (
     });
   });
 
+  router.post('/verify-registration-otp', authController.verifyRegistrationOtp);
+  router.post('/resend-registration-otp', authController.resendRegistrationOtpHandler);
+  router.post('/forgot-password', authController.forgotPassword);
+  router.post('/verify-reset-otp', authController.verifyResetOtp);
+  router.post('/reset-password', authController.resetPassword);
+
   return router;
 };

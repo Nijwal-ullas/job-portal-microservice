@@ -22,10 +22,8 @@ export const createAdminWorkerRoutes = (
 
   router.use(authenticate, authorizeAdmin);
 
-  // Get all workers
   router.get('/workers', controller.getAll);
 
-  // Suspend or restore a worker
   router.patch('/workers/:id/status', controller.updateStatus);
 
   return router;

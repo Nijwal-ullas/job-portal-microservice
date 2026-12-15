@@ -15,4 +15,6 @@ export interface UserRepository {
     accountStatus: UserAccountStatus,
     suspensionReason?: string
   ): Promise<User | null>;
+
+  updatePassword(email: string, hashedPassword: string): Promise<boolean>;
 }
