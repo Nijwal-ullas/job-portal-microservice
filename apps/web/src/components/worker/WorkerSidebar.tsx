@@ -4,12 +4,12 @@ import {
   Search,
   BriefcaseBusiness,
   UserRound,
-  FileText,
-  BrainCircuit,
-  Sparkles,
-  MessageCircle,
-  Bell,
-  Video,
+  // FileText,
+  // BrainCircuit,
+  // Sparkles,
+  // MessageCircle,
+  // Bell,
+  // Video,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -43,46 +43,46 @@ const workspaceItems: SidebarItem[] = [
   },
 ];
 
-const careerItems: SidebarItem[] = [
-  {
-    label: 'Resume ATS Score',
-    path: '/worker/resume',
-    icon: FileText,
-  },
-  {
-    label: 'AI Resume Analysis',
-    path: '/worker/resume-analysis',
-    icon: BrainCircuit,
-    comingSoon: true,
-  },
-  {
-    label: 'AI Resume Improvement',
-    path: '/worker/resume-improvement',
-    icon: Sparkles,
-    comingSoon: true,
-  },
-  {
-    label: 'AI Interview Preparation',
-    path: '/worker/interview',
-    icon: Video,
-    comingSoon: true,
-  },
-];
+// const careerItems: SidebarItem[] = [
+//   {
+//     label: 'Resume ATS Score',
+//     path: '/worker/resume',
+//     icon: FileText,
+//   },
+//   {
+//     label: 'AI Resume Analysis',
+//     path: '/worker/resume-analysis',
+//     icon: BrainCircuit,
+//     comingSoon: true,
+//   },
+//   {
+//     label: 'AI Resume Improvement',
+//     path: '/worker/resume-improvement',
+//     icon: Sparkles,
+//     comingSoon: true,
+//   },
+//   {
+//     label: 'AI Interview Preparation',
+//     path: '/worker/interview',
+//     icon: Video,
+//     comingSoon: true,
+//   },
+// ];
 
-const communicationItems: SidebarItem[] = [
-  {
-    label: 'Messages',
-    path: '/worker/messages',
-    icon: MessageCircle,
-    comingSoon: true,
-  },
-  {
-    label: 'Notifications',
-    path: '/worker/notifications',
-    icon: Bell,
-    comingSoon: true,
-  },
-];
+// const communicationItems: SidebarItem[] = [
+//   {
+//     label: 'Messages',
+//     path: '/worker/messages',
+//     icon: MessageCircle,
+//     comingSoon: true,
+//   },
+//   {
+//     label: 'Notifications',
+//     path: '/worker/notifications',
+//     icon: Bell,
+//     comingSoon: true,
+//   },
+// ];
 
 function SidebarSection({ title, items }: { title: string; items: SidebarItem[] }) {
   return (
@@ -146,11 +146,11 @@ export default function WorkerSidebar() {
 
       <SidebarSection title="Workspace" items={workspaceItems} />
 
-      <SidebarSection title="Career Tools" items={careerItems} />
+      {/* <SidebarSection title="Career Tools" items={careerItems} /> */}
 
-      <SidebarSection title="Communication" items={communicationItems} />
+      {/* <SidebarSection title="Communication" items={communicationItems} /> */}
 
-      <div className="rounded-xl bg-blue-50 p-4">
+      {/* <div className="rounded-xl bg-blue-50 p-4">
         <div className="mb-2 flex items-center gap-2 text-blue-700">
           <Sparkles size={17} />
           <span className="text-sm font-semibold">More opportunities ahead</span>
@@ -158,7 +158,7 @@ export default function WorkerSidebar() {
         <p className="text-xs leading-relaxed text-blue-600">
           AI-powered career tools and communication features are coming soon.
         </p>
-      </div>
+      </div> */}
     </aside>
   );
 }

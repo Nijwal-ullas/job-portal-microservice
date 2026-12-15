@@ -29,6 +29,8 @@ import Recruiters from './pages/admin/Recruiters';
 import RecruiterDetails from './pages/admin/RecruiterDetails';
 import Jobs from './pages/admin/Jobs';
 import Applications from './pages/admin/Applications';
+import TermsOfService from './pages/legal/TermsOfService';
+import PrivacyPolicy from './pages/legal/PrivacyPolicy';
 
 import { AuthProvider } from './context/AuthProvider';
 import ProtectedRoute from './routes/ProtectedRoute';
@@ -46,6 +48,8 @@ function App() {
             <Route path="/verify-otp" element={<VerifyOtp />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/terms" element={<TermsOfService />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['WORKER']} />}>

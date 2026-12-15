@@ -326,13 +326,19 @@ function Register() {
 
               <span className="text-xs leading-5 text-slate-500">
                 I agree to the{' '}
-                <a href="#" className="font-semibold text-blue-600">
+                <Link
+                  to="/terms"
+                  className="font-medium text-blue-500 transition hover:text-blue-400 hover:underline"
+                >
                   Terms of Service
-                </a>{' '}
-                and{' '}
-                <a href="#" className="font-semibold text-blue-600">
+                </Link>{' '}
+                &{' '}
+                <Link
+                  to="/privacy"
+                  className="font-medium text-blue-500 transition hover:text-blue-400 hover:underline"
+                >
                   Privacy Policy
-                </a>
+                </Link>
                 .
               </span>
             </label>
