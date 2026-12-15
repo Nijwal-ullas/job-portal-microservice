@@ -7,8 +7,11 @@ interface ApplicationProps {
   recruiterId: string;
   workerId: string;
   resumeUrl: string;
+  atsResumeId?: string;
   coverLetter?: string;
   status: ApplicationStatus;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export class Application {
@@ -34,9 +37,11 @@ export class Application {
     return new Application({
       ...props,
       resumeUrl: props.resumeUrl.trim(),
+      atsResumeId: props.atsResumeId?.trim(),
       coverLetter: props.coverLetter?.trim(),
     });
   }
+
   get id(): string {
     return this.props.id;
   }
@@ -57,11 +62,23 @@ export class Application {
     return this.props.resumeUrl;
   }
 
+  get atsResumeId(): string | undefined {
+    return this.props.atsResumeId;
+  }
+
   get coverLetter(): string | undefined {
     return this.props.coverLetter;
   }
 
   get status(): ApplicationStatus {
     return this.props.status;
+  }
+
+  get createdAt(): Date | undefined {
+    return this.props.createdAt;
+  }
+
+  get updatedAt(): Date | undefined {
+    return this.props.updatedAt;
   }
 }

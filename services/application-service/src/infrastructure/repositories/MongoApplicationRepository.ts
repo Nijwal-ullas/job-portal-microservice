@@ -11,8 +11,11 @@ export class MongoApplicationRepository implements ApplicationRepository {
       workerId: document.workerId,
       recruiterId: document.recruiterId,
       resumeUrl: document.resumeUrl,
+      atsResumeId: document.atsResumeId,
       coverLetter: document.coverLetter,
       status: document.status,
+      createdAt: document.createdAt,
+      updatedAt: document.updatedAt,
     });
   }
 
@@ -22,6 +25,7 @@ export class MongoApplicationRepository implements ApplicationRepository {
       workerId: application.workerId,
       recruiterId: application.recruiterId,
       resumeUrl: application.resumeUrl,
+      atsResumeId: application.atsResumeId,
       coverLetter: application.coverLetter,
       status: application.status,
     });
@@ -41,19 +45,16 @@ export class MongoApplicationRepository implements ApplicationRepository {
 
   async findByWorkerId(workerId: string): Promise<Application[]> {
     const documents = await ApplicationModel.find({ workerId });
-
     return documents.map((document) => this.toDomain(document));
   }
 
   async findByJobId(jobId: string): Promise<Application[]> {
     const documents = await ApplicationModel.find({ jobId });
-
     return documents.map((document) => this.toDomain(document));
   }
 
   async findByRecruiterId(recruiterId: string): Promise<Application[]> {
     const documents = await ApplicationModel.find({ recruiterId });
-
     return documents.map((document) => this.toDomain(document));
   }
 
@@ -79,6 +80,7 @@ export class MongoApplicationRepository implements ApplicationRepository {
         workerId: application.workerId,
         recruiterId: application.recruiterId,
         resumeUrl: application.resumeUrl,
+        atsResumeId: application.atsResumeId,
         coverLetter: application.coverLetter,
         status: application.status,
       },

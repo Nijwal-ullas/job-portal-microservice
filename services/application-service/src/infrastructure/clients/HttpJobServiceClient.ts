@@ -5,6 +5,8 @@ interface JobData {
   _id?: string;
   recruiterId?: string;
   status?: string;
+  openings?: number;
+  isArchived?: boolean;
 }
 
 interface JobServiceResponse {
@@ -22,23 +24,28 @@ export class HttpJobServiceClient implements JobServiceClient {
     id: string;
     recruiterId: string;
     status: string;
+    openings: number;
+    isArchived: boolean;
   } | null> {
     const response = await fetch(`${this.baseUrl}/jobs/${jobId}`);
 
-    if (response.status === 404) return null;
+    if (response.status === 404) {
+      return null;
+    }
 
     if (!response.ok) {
       throw new Error('Failed to communicate with Job Service');
     }
 
     const result = (await response.json()) as JobServiceResponse;
-
     const job: JobData = result.data.props ?? result.data;
 
     return {
       id: job.id ?? job._id ?? '',
       recruiterId: job.recruiterId ?? '',
       status: job.status ?? '',
+      openings: job.openings ?? 0,
+      isArchived: job.isArchived ?? false,
     };
   }
 }

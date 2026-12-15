@@ -29,6 +29,7 @@ export class ApplicationController {
         jobId: req.body.jobId,
         workerId,
         resumeUrl: req.body.resumeUrl,
+        atsResumeId: req.body.atsResumeId,
         coverLetter: req.body.coverLetter,
       });
 

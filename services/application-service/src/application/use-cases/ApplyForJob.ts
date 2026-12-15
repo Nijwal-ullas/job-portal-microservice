@@ -7,6 +7,8 @@ interface JobDetails {
   id: string;
   recruiterId: string;
   status: string;
+  openings: number;
+  isArchived: boolean;
 }
 
 export interface JobServiceClient {
@@ -17,6 +19,7 @@ interface ApplyForJobInput {
   jobId: string;
   workerId: string;
   resumeUrl: string;
+  atsResumeId: string;
   coverLetter?: string;
 }
 
@@ -27,10 +30,18 @@ export class ApplyForJob {
   ) {}
 
   async execute(input: ApplyForJobInput): Promise<Application> {
+    if (!input.atsResumeId?.trim()) {
+      throw new Error('Please upload your resume again before applying');
+    }
+
     const job = await this.jobServiceClient.getJobById(input.jobId);
 
     if (!job) {
       throw new Error('Job not found');
+    }
+
+    if (job.isArchived) {
+      throw new Error('This job is no longer accepting applications');
     }
 
     if (job.status !== 'PUBLISHED') {
@@ -52,6 +63,7 @@ export class ApplyForJob {
       workerId: input.workerId,
       recruiterId: job.recruiterId,
       resumeUrl: input.resumeUrl,
+      atsResumeId: input.atsResumeId,
       coverLetter: input.coverLetter,
       status: 'PENDING',
     });

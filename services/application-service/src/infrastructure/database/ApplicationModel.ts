@@ -5,8 +5,11 @@ export interface ApplicationDocument extends Document {
   recruiterId: string;
   workerId: string;
   resumeUrl: string;
+  atsResumeId?: string;
   coverLetter?: string;
   status: 'PENDING' | 'SHORTLISTED' | 'REJECTED' | 'INTERVIEW' | 'SELECTED' | 'WITHDRAWN';
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 const applicationSchema = new Schema<ApplicationDocument>(
@@ -26,6 +29,9 @@ const applicationSchema = new Schema<ApplicationDocument>(
     resumeUrl: {
       type: String,
       required: true,
+    },
+    atsResumeId: {
+      type: String,
     },
     coverLetter: {
       type: String,
