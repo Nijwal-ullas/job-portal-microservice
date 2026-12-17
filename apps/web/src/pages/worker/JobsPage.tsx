@@ -21,11 +21,13 @@ import { getAllJobs } from '../../services/jobService';
 import type { Job } from '../../services/jobService';
 
 import { applyForJob, getMyApplications } from '../../services/applicationService';
-import { getMyWorkerProfile } from '../../services/profileService';
 
 import { getJobMatch, getSavedJobMatches } from '../../services/atsService';
-
 import type { JobMatchAnalysis } from '../../services/atsService';
+
+import { getMyWorkerProfile, getPublicRecruiterProfile } from '../../services/profileService';
+
+import type { PublicRecruiterProfile } from '../../services/profileService';
 
 const formatSalary = (min?: number, max?: number) => {
   if (min === undefined && max === undefined) {
@@ -99,10 +101,13 @@ const JobsPage = () => {
   const [matchResults, setMatchResults] = useState<Record<string, JobMatchAnalysis>>({});
 
   const [matchingJobId, setMatchingJobId] = useState<string | null>(null);
-
   const [matchError, setMatchError] = useState('');
-
   const [selectedMatchJob, setSelectedMatchJob] = useState<Job | null>(null);
+
+  const [selectedCompanyJob, setSelectedCompanyJob] = useState<Job | null>(null);
+  const [companyProfile, setCompanyProfile] = useState<PublicRecruiterProfile | null>(null);
+  const [companyLoading, setCompanyLoading] = useState(false);
+  const [companyError, setCompanyError] = useState('');
 
   useEffect(() => {
     const fetchData = async () => {
@@ -242,6 +247,33 @@ const JobsPage = () => {
     setSavedJobs((previous) =>
       previous.includes(jobId) ? previous.filter((id) => id !== jobId) : [...previous, jobId]
     );
+  };
+
+  const handleViewCompanyDetails = async (job: Job) => {
+    setSelectedCompanyJob(job);
+    setCompanyProfile(null);
+    setCompanyError('');
+    setCompanyLoading(true);
+
+    try {
+      const profile = await getPublicRecruiterProfile(job.recruiterId);
+      setCompanyProfile(profile);
+    } catch (error) {
+      console.error('Failed to fetch company details:', error);
+
+      setCompanyError(
+        error instanceof Error ? error.message : 'Unable to load company details. Please try again.'
+      );
+    } finally {
+      setCompanyLoading(false);
+    }
+  };
+
+  const closeCompanyModal = () => {
+    setSelectedCompanyJob(null);
+    setCompanyProfile(null);
+    setCompanyError('');
+    setCompanyLoading(false);
   };
 
   const closeApplicationModal = () => {
@@ -761,6 +793,14 @@ const JobsPage = () => {
                   <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-4">
                     <button
                       type="button"
+                      onClick={() => void handleViewCompanyDetails(job)}
+                      className="rounded-lg border border-indigo-200 px-4 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50"
+                    >
+                      View Company Details
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => handleSaveJob(job.id)}
                       className={`flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition ${
                         savedJobs.includes(job.id)
@@ -825,6 +865,121 @@ const JobsPage = () => {
           </div>
         )}
 
+        {/* Company Details Modal */}
+        {selectedCompanyJob && (
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"
+            onClick={closeCompanyModal}
+          >
+            <div
+              className="my-auto max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+                    Company Information
+                  </p>
+                  <h2 className="mt-1 text-xl font-bold text-slate-900">
+                    {selectedCompanyJob.title}
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={closeCompanyModal}
+                  className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                  aria-label="Close company details"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {companyLoading && (
+                <div className="flex items-center justify-center gap-3 py-12 text-sm text-slate-500">
+                  <Loader2 size={20} className="animate-spin text-indigo-600" />
+                  Loading company details...
+                </div>
+              )}
+
+              {!companyLoading && companyError && (
+                <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4">
+                  <p className="text-sm text-red-700">{companyError}</p>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleViewCompanyDetails(selectedCompanyJob)}
+                    className="mt-3 text-sm font-semibold text-red-700 underline"
+                  >
+                    Try Again
+                  </button>
+                </div>
+              )}
+
+              {!companyLoading && companyProfile && (
+                <div className="mt-6 space-y-5">
+                  <div className="rounded-xl bg-indigo-50 p-5">
+                    <h3 className="text-lg font-bold text-slate-900">
+                      {companyProfile.companyName}
+                    </h3>
+
+                    <p className="mt-1 text-sm font-medium text-indigo-700">
+                      {companyProfile.industry}
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">About the company</h3>
+
+                    <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">
+                      {companyProfile.description || 'No company description provided.'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">Location</h3>
+
+                    <p className="mt-1 flex items-center gap-2 text-sm text-slate-600">
+                      <MapPin size={16} className="text-slate-400" />
+                      {companyProfile.location || 'Location not provided'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">Company Website</h3>
+
+                    {companyProfile.website ? (
+                      <a
+                        href={
+                          /^https?:\/\//i.test(companyProfile.website)
+                            ? companyProfile.website
+                            : `https://${companyProfile.website}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-block break-all text-sm font-medium text-blue-600 hover:underline"
+                      >
+                        {companyProfile.website}
+                      </a>
+                    ) : (
+                      <p className="mt-1 text-sm text-slate-500">Not provided</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={closeCompanyModal}
+                className="mt-6 w-full rounded-lg bg-slate-900 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* AI Job Match Analysis Modal */}
         {selectedMatchJob &&
           matchResults[selectedMatchJob.id] &&
           (() => {
@@ -974,6 +1129,7 @@ const JobsPage = () => {
             );
           })()}
 
+        {/* Apply for Job Modal */}
         {selectedJob && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"

@@ -32,10 +32,13 @@ function Recruiters() {
   const [filter, setFilter] = useState<RecruiterFilter>('ALL');
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [confirmation, setConfirmation] = useState<{
+    recruiter: AdminRecruiter;
+    status: RecruiterApprovalStatus;
+  } | null>(null);
 
   const navigate = useNavigate();
 
-  // Initial recruiter loading
   useEffect(() => {
     let isMounted = true;
 
@@ -66,7 +69,6 @@ function Recruiters() {
     };
   }, []);
 
-  // Refresh recruiters
   const handleRefresh = async () => {
     try {
       setLoading(true);
@@ -109,30 +111,27 @@ function Recruiters() {
     });
   }, [recruiters, filter, search]);
 
-  const handleApproval = async (
-    recruiter: AdminRecruiter,
-    approvalStatus: RecruiterApprovalStatus
-  ) => {
-    const action = approvalStatus === 'APPROVED' ? 'approve' : 'reject';
+  const handleApproval = async () => {
+    if (!confirmation) return;
 
-    if (!window.confirm(`Are you sure you want to ${action} ${recruiter.companyName}?`)) {
-      return;
-    }
+    const { recruiter, status } = confirmation;
+
+    const action = status === 'APPROVED' ? 'approve' : 'reject';
 
     try {
       setUpdatingId(recruiter.id);
       setError('');
       setSuccessMessage('');
 
-      const updatedRecruiter = await updateRecruiterApproval(recruiter.id, approvalStatus);
+      const updatedRecruiter = await updateRecruiterApproval(recruiter.id, status);
 
       setRecruiters((previous) =>
         previous.map((item) => (item.id === recruiter.id ? updatedRecruiter : item))
       );
 
-      setSuccessMessage(
-        `${recruiter.companyName} has been ${approvalStatus.toLowerCase()} successfully.`
-      );
+      setSuccessMessage(`${recruiter.companyName} has been ${status.toLowerCase()} successfully.`);
+
+      setConfirmation(null);
     } catch {
       setError(`Unable to ${action} this recruiter. Please try again.`);
     } finally {
@@ -364,7 +363,12 @@ function Recruiters() {
                           <button
                             type="button"
                             disabled={updatingId === recruiter.id}
-                            onClick={() => void handleApproval(recruiter, 'APPROVED')}
+                            onClick={() =>
+                              setConfirmation({
+                                recruiter,
+                                status: 'APPROVED',
+                              })
+                            }
                             title="Approve recruiter"
                             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-400 transition hover:bg-emerald-500/20 disabled:opacity-50"
                           >
@@ -381,7 +385,12 @@ function Recruiters() {
                           <button
                             type="button"
                             disabled={updatingId === recruiter.id}
-                            onClick={() => void handleApproval(recruiter, 'REJECTED')}
+                            onClick={() =>
+                              setConfirmation({
+                                recruiter,
+                                status: 'REJECTED',
+                              })
+                            }
                             title="Reject recruiter"
                             className="inline-flex items-center gap-1.5 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 transition hover:bg-red-500/20 disabled:opacity-50"
                           >
@@ -417,6 +426,75 @@ function Recruiters() {
           </p>
         </div>
       </div>
+
+      {confirmation && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-[#111c32] p-6 shadow-2xl">
+            <div
+              className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl ${
+                confirmation.status === 'APPROVED'
+                  ? 'bg-emerald-500/10 text-emerald-400'
+                  : 'bg-red-500/10 text-red-400'
+              }`}
+            >
+              {confirmation.status === 'APPROVED' ? (
+                <ShieldCheck size={24} />
+              ) : (
+                <ShieldX size={24} />
+              )}
+            </div>
+
+            <h2 className="text-xl font-bold text-white">
+              {confirmation.status === 'APPROVED' ? 'Approve Recruiter?' : 'Reject Recruiter?'}
+            </h2>
+
+            <p className="mt-3 text-sm leading-6 text-slate-400">
+              Are you sure you want to {confirmation.status === 'APPROVED' ? 'approve' : 'reject'}{' '}
+              <span className="font-semibold text-white">{confirmation.recruiter.companyName}</span>
+              ?
+            </p>
+
+            <p className="mt-2 text-xs text-slate-500">
+              {confirmation.status === 'APPROVED'
+                ? 'This recruiter will be verified and can access approved recruiter features.'
+                : 'This recruiter profile will be marked as rejected.'}
+            </p>
+
+            <div className="mt-7 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={updatingId !== null}
+                onClick={() => setConfirmation(null)}
+                className="rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={updatingId !== null}
+                onClick={() => void handleApproval()}
+                className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 ${
+                  confirmation.status === 'APPROVED'
+                    ? 'bg-emerald-600 hover:bg-emerald-500'
+                    : 'bg-red-600 hover:bg-red-500'
+                }`}
+              >
+                {updatingId !== null ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    Processing...
+                  </>
+                ) : confirmation.status === 'APPROVED' ? (
+                  'Confirm Approval'
+                ) : (
+                  'Confirm Rejection'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

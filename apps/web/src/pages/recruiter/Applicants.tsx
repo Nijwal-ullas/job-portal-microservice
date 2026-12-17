@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ExternalLink,
-  Users,
-  MapPin,
   Briefcase,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
   GraduationCap,
+  MapPin,
   Search,
-  Clock,
-  CheckCircle,
-  XCircle,
-  CalendarCheck,
-  UserCheck,
+  Users,
+  X,
   Filter,
+  Eye,
 } from 'lucide-react';
 
 import {
@@ -20,15 +19,38 @@ import {
   type RecruiterApplication,
   type RecruiterApplicationStatus,
 } from '../../services/applicationService';
-import { getRecruiterResumeByApplication, type ResumeRecord } from '../../services/atsService';
+
+import {
+  getRecruiterResumeByApplication,
+  getRecruiterJobMatch,
+  type ResumeRecord,
+  type JobMatchAnalysis,
+} from '../../services/atsService';
+
+import {
+  getRecruiterInterviewReport,
+  evaluateRecruiterInterview,
+  type RecruiterInterviewReport,
+} from '../../services/interviewService';
 
 import { getWorkerProfileByUserId, type WorkerProfile } from '../../services/profileService';
+
+import { getMyJobs, type Job } from '../../services/jobService';
 import RecruiterLayout from '../../layouts/RecruiterLayout';
 
 interface ApplicantWithProfile {
   application: RecruiterApplication;
   profile: WorkerProfile | null;
   atsResume: ResumeRecord | null;
+  jobMatch: JobMatchAnalysis | null;
+  interviewReport: RecruiterInterviewReport | null;
+}
+
+interface JobApplicantGroup {
+  job: Job | null;
+  jobId: string;
+  title: string;
+  applicants: ApplicantWithProfile[];
 }
 
 type StatusFilter = 'ALL' | RecruiterApplicationStatus;
@@ -51,37 +73,82 @@ const statusStyles: Record<RecruiterApplicationStatus, string> = {
   WITHDRAWN: 'bg-slate-100 text-slate-600 ring-slate-200',
 };
 
+const getStatusLabel = (status: RecruiterApplicationStatus) => {
+  return status === 'INTERVIEW' ? 'WALK-IN INTERVIEW' : status.replace('_', ' ');
+};
+
+const getCandidateName = (item: ApplicantWithProfile) => {
+  return (
+    item.atsResume?.analysis?.candidateName?.trim() ||
+    item.profile?.professionalTitle ||
+    `Candidate ${item.application.workerId.slice(0, 8)}`
+  );
+};
+
 const Applicants = () => {
   const [applicantProfiles, setApplicantProfiles] = useState<ApplicantWithProfile[]>([]);
+
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [bulkUpdatingJobId, setBulkUpdatingJobId] = useState<string | null>(null);
+  const [bulkRejectConfirmation, setBulkRejectConfirmation] = useState<{
+    jobId: string;
+    applicantCount: number;
+  } | null>(null);
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [jobSearchTerms, setJobSearchTerms] = useState<Record<string, string>>({});
+
+  const [jobStatusFilters, setJobStatusFilters] = useState<Record<string, StatusFilter>>({});
+
+  const [expandedJobs, setExpandedJobs] = useState<string[]>([]);
+
+  const [selectedApplicant, setSelectedApplicant] = useState<ApplicantWithProfile | null>(null);
+
+  const [evaluatingApplicationId, setEvaluatingApplicationId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
     const loadApplications = async () => {
       try {
-        const data = await getRecruiterApplications();
+        setLoading(true);
+        setError('');
 
-        if (cancelled) return;
+        const [applicationsResult, jobsResult] = await Promise.allSettled([
+          getRecruiterApplications(),
+          getMyJobs(),
+        ]);
+
+        if (applicationsResult.status === 'rejected') {
+          throw applicationsResult.reason;
+        }
+
+        const applications = applicationsResult.value;
+
+        const recruiterJobs = jobsResult.status === 'fulfilled' ? jobsResult.value : [];
+
+        if (jobsResult.status === 'rejected') {
+          console.error('Failed to load recruiter jobs:', jobsResult.reason);
+        }
 
         const applicants = await Promise.all(
-          data.map(async (application) => {
-            const [profileResult, atsResult] = await Promise.allSettled([
-              getWorkerProfileByUserId(application.workerId),
+          applications.map(async (application) => {
+            const [profileResult, atsResult, matchResult, interviewResult] =
+              await Promise.allSettled([
+                getWorkerProfileByUserId(application.workerId),
 
-              application.atsResumeId
-                ? getRecruiterResumeByApplication(application.id, application.atsResumeId)
-                : Promise.resolve(null),
-            ]);
+                application.atsResumeId
+                  ? getRecruiterResumeByApplication(application.id, application.atsResumeId)
+                  : Promise.resolve(null),
 
-            const profile = profileResult.status === 'fulfilled' ? profileResult.value : null;
+                application.atsResumeId
+                  ? getRecruiterJobMatch(application.id)
+                  : Promise.resolve(null),
 
-            const atsResume = atsResult.status === 'fulfilled' ? atsResult.value : null;
+                getRecruiterInterviewReport(application.id),
+              ]);
 
             if (profileResult.status === 'rejected') {
               console.error(
@@ -97,19 +164,38 @@ const Applicants = () => {
               );
             }
 
+            if (matchResult.status === 'rejected') {
+              console.error(
+                `Failed to load job match for application ${application.id}:`,
+                matchResult.reason
+              );
+            }
+
+            if (interviewResult.status === 'rejected') {
+              console.error(
+                `Failed to load interview report for application ${application.id}:`,
+                interviewResult.reason
+              );
+            }
+
             return {
               application,
-              profile,
-              atsResume,
+              profile: profileResult.status === 'fulfilled' ? profileResult.value : null,
+              atsResume: atsResult.status === 'fulfilled' ? atsResult.value : null,
+              jobMatch: matchResult.status === 'fulfilled' ? matchResult.value : null,
+              interviewReport:
+                interviewResult.status === 'fulfilled' ? interviewResult.value : null,
             };
           })
         );
 
         if (!cancelled) {
+          setJobs(recruiterJobs);
           setApplicantProfiles(applicants);
+          setExpandedJobs([]);
         }
       } catch (err) {
-        console.error('Failed to fetch applications:', err);
+        console.error('Failed to fetch recruiter applicants:', err);
 
         if (!cancelled) {
           setError('Unable to load applicants. Please try again.');
@@ -148,6 +234,18 @@ const Applicants = () => {
             : item
         )
       );
+
+      setSelectedApplicant((previous) =>
+        previous?.application.id === applicationId
+          ? {
+              ...previous,
+              application: {
+                ...previous.application,
+                status,
+              },
+            }
+          : previous
+      );
     } catch (err) {
       console.error('Failed to update application status:', err);
       setError('Unable to update application status. Please try again.');
@@ -156,75 +254,171 @@ const Applicants = () => {
     }
   };
 
-  const statistics = useMemo(() => {
-    const applications = applicantProfiles.map((item) => item.application);
+  const handleEvaluateInterview = async (applicationId: string) => {
+    try {
+      setEvaluatingApplicationId(applicationId);
+      setError('');
 
-    return {
-      total: applications.length,
-      pending: applications.filter((app) => app.status === 'PENDING').length,
-      shortlisted: applications.filter((app) => app.status === 'SHORTLISTED').length,
-      interview: applications.filter((app) => app.status === 'INTERVIEW').length,
-      selected: applications.filter((app) => app.status === 'SELECTED').length,
-      rejected: applications.filter((app) => app.status === 'REJECTED').length,
-    };
-  }, [applicantProfiles]);
+      await evaluateRecruiterInterview(applicationId);
 
-  const filteredApplicants = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
+      const updatedReport = await getRecruiterInterviewReport(applicationId);
 
-    return applicantProfiles.filter(({ application, profile }) => {
-      const matchesSearch =
-        !query ||
-        (profile?.professionalTitle || '').toLowerCase().includes(query) ||
-        application.workerId.toLowerCase().includes(query) ||
-        application.jobId.toLowerCase().includes(query) ||
-        (profile?.location || '').toLowerCase().includes(query) ||
-        (profile?.skills || []).some((skill) => skill.toLowerCase().includes(query));
+      setApplicantProfiles((previous) =>
+        previous.map((item) =>
+          item.application.id === applicationId ? { ...item, interviewReport: updatedReport } : item
+        )
+      );
 
-      const matchesStatus = statusFilter === 'ALL' || application.status === statusFilter;
+      setSelectedApplicant((previous) =>
+        previous?.application.id === applicationId
+          ? { ...previous, interviewReport: updatedReport }
+          : previous
+      );
+    } catch (err) {
+      console.error('Failed to evaluate interview:', err);
+      setError('Unable to evaluate this interview. Please try again.');
+    } finally {
+      setEvaluatingApplicationId(null);
+    }
+  };
 
-      return matchesSearch && matchesStatus;
+  const handleRejectAllExceptSelected = (jobId: string) => {
+    const applicantsToReject = applicantProfiles.filter(
+      (item) =>
+        item.application.jobId === jobId &&
+        item.application.status !== 'SELECTED' &&
+        item.application.status !== 'REJECTED' &&
+        item.application.status !== 'WITHDRAWN'
+    );
+
+    if (applicantsToReject.length === 0) {
+      return;
+    }
+
+    setBulkRejectConfirmation({
+      jobId,
+      applicantCount: applicantsToReject.length,
     });
-  }, [applicantProfiles, searchTerm, statusFilter]);
+  };
 
-  const statCards = [
-    {
-      label: 'Total Applications',
-      value: statistics.total,
-      icon: Users,
-      style: 'bg-blue-50 text-blue-600',
-    },
-    {
-      label: 'Pending Review',
-      value: statistics.pending,
-      icon: Clock,
-      style: 'bg-amber-50 text-amber-600',
-    },
-    {
-      label: 'Shortlisted',
-      value: statistics.shortlisted,
-      icon: UserCheck,
-      style: 'bg-indigo-50 text-indigo-600',
-    },
-    {
-      label: 'Interviews',
-      value: statistics.interview,
-      icon: CalendarCheck,
-      style: 'bg-purple-50 text-purple-600',
-    },
-    {
-      label: 'Selected',
-      value: statistics.selected,
-      icon: CheckCircle,
-      style: 'bg-emerald-50 text-emerald-600',
-    },
-    {
-      label: 'Rejected',
-      value: statistics.rejected,
-      icon: XCircle,
-      style: 'bg-red-50 text-red-600',
-    },
-  ];
+  const confirmBulkReject = async () => {
+    if (!bulkRejectConfirmation) return;
+
+    const { jobId } = bulkRejectConfirmation;
+
+    const applicantsToReject = applicantProfiles.filter(
+      (item) =>
+        item.application.jobId === jobId &&
+        item.application.status !== 'SELECTED' &&
+        item.application.status !== 'REJECTED' &&
+        item.application.status !== 'WITHDRAWN'
+    );
+
+    if (applicantsToReject.length === 0) {
+      setBulkRejectConfirmation(null);
+      return;
+    }
+
+    try {
+      setBulkUpdatingJobId(jobId);
+      setError('');
+      setBulkRejectConfirmation(null);
+
+      const results = await Promise.allSettled(
+        applicantsToReject.map((item) => updateApplicationStatus(item.application.id, 'REJECTED'))
+      );
+
+      const successfulIds = new Set(
+        applicantsToReject
+          .filter((_, index) => results[index].status === 'fulfilled')
+          .map((item) => item.application.id)
+      );
+
+      setApplicantProfiles((previous) =>
+        previous.map((item) =>
+          successfulIds.has(item.application.id)
+            ? {
+                ...item,
+                application: {
+                  ...item.application,
+                  status: 'REJECTED',
+                },
+              }
+            : item
+        )
+      );
+
+      setSelectedApplicant((previous) =>
+        previous && successfulIds.has(previous.application.id)
+          ? {
+              ...previous,
+              application: {
+                ...previous.application,
+                status: 'REJECTED',
+              },
+            }
+          : previous
+      );
+
+      const failedCount = results.length - successfulIds.size;
+
+      if (failedCount > 0) {
+        setError(`${successfulIds.size} applicants rejected. ${failedCount} could not be updated.`);
+      }
+    } catch (err) {
+      console.error('Bulk rejection failed:', err);
+      setError('Unable to reject applicants.');
+    } finally {
+      setBulkUpdatingJobId(null);
+    }
+  };
+
+  const jobGroups = useMemo<JobApplicantGroup[]>(() => {
+    const groups = new Map<string, JobApplicantGroup>();
+    const jobsById = new Map(jobs.map((job) => [job.id, job]));
+
+    for (const item of applicantProfiles) {
+      const jobId = item.application.jobId;
+
+      let group = groups.get(jobId);
+
+      if (!group) {
+        const job = jobsById.get(jobId) ?? null;
+
+        group = {
+          job,
+          jobId,
+          title: job?.title || `Job (${jobId.slice(0, 8)})`,
+          applicants: [],
+        };
+
+        groups.set(jobId, group);
+      }
+
+      group.applicants.push(item);
+    }
+
+    return Array.from(groups.values())
+      .map((group) => ({
+        ...group,
+        applicants: [...group.applicants].sort((a, b) => {
+          const scoreA =
+            typeof a.jobMatch?.matchPercentage === 'number' ? a.jobMatch.matchPercentage : -1;
+
+          const scoreB =
+            typeof b.jobMatch?.matchPercentage === 'number' ? b.jobMatch.matchPercentage : -1;
+
+          return scoreB - scoreA;
+        }),
+      }))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }, [applicantProfiles, jobs]);
+
+  const toggleJob = (jobId: string) => {
+    setExpandedJobs((previous) =>
+      previous.includes(jobId) ? previous.filter((id) => id !== jobId) : [...previous, jobId]
+    );
+  };
 
   if (loading) {
     return (
@@ -248,9 +442,7 @@ const Applicants = () => {
 
             <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Applicants</h1>
 
-            <p className="mt-2 text-slate-500">
-              Review candidates, evaluate their profiles and manage applications.
-            </p>
+            <p className="mt-2 text-slate-500">Review applicants grouped by each job posting.</p>
           </div>
 
           {error && (
@@ -259,90 +451,20 @@ const Applicants = () => {
             </div>
           )}
 
-          <section className="mt-8">
-            <h2 className="mb-4 text-lg font-bold text-slate-900">Application Overview</h2>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {statCards.map((card) => {
-                const Icon = card.icon;
-
-                return (
-                  <div
-                    key={card.label}
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm font-medium text-slate-500">{card.label}</p>
-
-                        <p className="mt-2 text-3xl font-bold text-slate-900">{card.value}</p>
-                      </div>
-
-                      <div className={`rounded-xl p-3 ${card.style}`}>
-                        <Icon size={23} />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
           <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">Candidate Applications</h2>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Applications by Job</h2>
 
-                <p className="mt-1 text-sm text-slate-500">
-                  Showing {filteredApplicants.length} of {applicantProfiles.length} applications
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <div className="relative">
-                  <Search
-                    size={18}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                  />
-
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(event) => setSearchTerm(event.target.value)}
-                    placeholder="Search candidates..."
-                    className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:w-64"
-                  />
-                </div>
-
-                <div className="relative">
-                  <Filter
-                    size={17}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                  />
-
-                  <select
-                    value={statusFilter}
-                    onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-                    className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-9 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:w-48"
-                  >
-                    <option value="ALL">All Statuses</option>
-                    {statusOptions.map((status) => (
-                      <option key={status} value={status}>
-                        {status.charAt(0) + status.slice(1).toLowerCase()}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <p className="mt-1 text-sm text-slate-500">
+                Showing {applicantProfiles.length} applications across {jobGroups.length} jobs
+              </p>
             </div>
           </section>
 
-          <section className="mt-6 space-y-5">
+          <section className="mt-6 space-y-4">
             {applicantProfiles.length === 0 ? (
               <div className="rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center shadow-sm">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-                  <Users size={30} />
-                </div>
+                <Users size={32} className="mx-auto text-blue-600" />
 
                 <h2 className="mt-5 text-xl font-bold text-slate-900">No applicants yet</h2>
 
@@ -350,376 +472,965 @@ const Applicants = () => {
                   Applications for your jobs will appear here.
                 </p>
               </div>
-            ) : filteredApplicants.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
-                <Search className="mx-auto text-slate-400" size={30} />
-
-                <h2 className="mt-4 font-semibold text-slate-800">No matching applicants</h2>
-
-                <p className="mt-2 text-sm text-slate-500">
-                  Try changing your search or status filter.
-                </p>
-
-                <button
-                  onClick={() => {
-                    setSearchTerm('');
-                    setStatusFilter('ALL');
-                  }}
-                  className="mt-4 text-sm font-semibold text-blue-600 hover:text-blue-700"
-                >
-                  Clear filters
-                </button>
-              </div>
             ) : (
-              filteredApplicants.map(({ application, profile, atsResume }) => (
-                <article
-                  key={application.id}
-                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md"
-                >
-                  <div className="flex flex-col justify-between gap-4 border-b border-slate-100 p-6 sm:flex-row sm:items-start">
-                    <div className="flex items-start gap-4">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-lg font-bold text-blue-600">
-                        {(profile?.professionalTitle || 'W').charAt(0).toUpperCase()}
-                      </div>
+              jobGroups.map((group) => {
+                const isExpanded = expandedJobs.includes(group.jobId);
 
-                      <div>
-                        <h3 className="text-lg font-bold text-slate-900">
-                          {profile?.professionalTitle || 'Worker Profile'}
-                        </h3>
+                const searchQuery = (jobSearchTerms[group.jobId] ?? '').trim().toLowerCase();
 
-                        <p className="mt-1 break-all text-xs text-slate-500">
-                          Candidate ID: {application.workerId}
-                        </p>
+                const selectedStatus = jobStatusFilters[group.jobId] ?? 'ALL';
 
-                        <p className="mt-1 break-all text-xs text-slate-500">
-                          Job ID: {application.jobId}
-                        </p>
-                      </div>
-                    </div>
+                const visibleApplicants = group.applicants.filter((item) => {
+                  const matchesSearch =
+                    !searchQuery ||
+                    getCandidateName(item).toLowerCase().includes(searchQuery) ||
+                    (item.profile?.professionalTitle ?? '').toLowerCase().includes(searchQuery) ||
+                    (item.profile?.location ?? '').toLowerCase().includes(searchQuery) ||
+                    (item.profile?.skills ?? []).some((skill) =>
+                      skill.toLowerCase().includes(searchQuery)
+                    );
 
-                    <span
-                      className={`inline-flex h-fit w-fit items-center rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${
-                        statusStyles[application.status]
-                      }`}
+                  const matchesStatus =
+                    selectedStatus === 'ALL' || item.application.status === selectedStatus;
+
+                  return matchesSearch && matchesStatus;
+                });
+
+                const countByStatus = (status: RecruiterApplicationStatus) =>
+                  group.applicants.filter((item) => item.application.status === status).length;
+
+                const hasApplicantsToReject = group.applicants.some(
+                  (item) =>
+                    item.application.status !== 'SELECTED' &&
+                    item.application.status !== 'REJECTED' &&
+                    item.application.status !== 'WITHDRAWN'
+                );
+
+                return (
+                  <article
+                    key={group.jobId}
+                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleJob(group.jobId)}
+                      className="flex w-full flex-col justify-between gap-4 p-5 text-left transition hover:bg-slate-50 sm:flex-row sm:items-center sm:p-6"
                     >
-                      {application.status.replace('_', ' ')}
-                    </span>
-                  </div>
-
-                  <div className="p-6">
-                    {profile ? (
-                      <>
-                        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                          <div>
-                            <p className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                              <Briefcase size={17} className="text-slate-400" />
-                              Experience
-                            </p>
-
-                            <p className="mt-2 text-sm text-slate-600">
-                              {profile.experience} years
-                            </p>
-                          </div>
-
-                          <div>
-                            <p className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                              <MapPin size={17} className="text-slate-400" />
-                              Location
-                            </p>
-
-                            <p className="mt-2 text-sm text-slate-600">
-                              {profile.location || 'Not provided'}
-                            </p>
-                          </div>
-
-                          <div>
-                            <p className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                              <GraduationCap size={17} className="text-slate-400" />
-                              Education
-                            </p>
-
-                            <p className="mt-2 text-sm text-slate-600">
-                              {profile.education || 'Not provided'}
-                            </p>
-                          </div>
+                      <div className="flex items-start gap-4">
+                        <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
+                          <Briefcase size={22} />
                         </div>
 
-                        {profile.skills && profile.skills.length > 0 && (
-                          <div className="mt-6">
-                            <h4 className="text-sm font-semibold text-slate-800">Skills</h4>
+                        <div>
+                          <h3 className="text-lg font-bold text-slate-900">{group.title}</h3>
 
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              {profile.skills.map((skill, index) => (
-                                <span
-                                  key={`${skill}-${index}`}
-                                  className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700"
-                                >
-                                  {skill}
-                                </span>
-                              ))}
-                            </div>
+                          <div className="mt-2 flex flex-wrap gap-3 text-sm text-slate-500">
+                            {group.job?.location && (
+                              <span className="flex items-center gap-1">
+                                <MapPin size={14} />
+                                {group.job.location}
+                              </span>
+                            )}
+
+                            {group.job?.employmentType && (
+                              <span>{group.job.employmentType.replace('_', ' ')}</span>
+                            )}
+
+                            {group.job?.workMode && <span>{group.job.workMode}</span>}
                           </div>
-                        )}
 
-                        {profile.bio && (
-                          <div className="mt-6">
-                            <h4 className="text-sm font-semibold text-slate-800">
-                              About Candidate
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                              {group.applicants.length} Applicants
+                            </span>
+
+                            {typeof group.job?.openings === 'number' && (
+                              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                                {group.job.openings} Total Vacancies
+                              </span>
+                            )}
+
+                            {countByStatus('SHORTLISTED') > 0 && (
+                              <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                                {countByStatus('SHORTLISTED')} Shortlisted
+                              </span>
+                            )}
+
+                            {countByStatus('INTERVIEW') > 0 && (
+                              <span className="rounded-full bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700">
+                                {countByStatus('INTERVIEW')} Walk-in Interviews
+                              </span>
+                            )}
+
+                            {countByStatus('SELECTED') > 0 && (
+                              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                                {countByStatus('SELECTED')} Selected
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 sm:justify-end">
+                        <span className="text-sm font-medium text-slate-500">
+                          {isExpanded ? 'Hide applicants' : 'View applicants'}
+                        </span>
+
+                        {isExpanded ? (
+                          <ChevronUp size={20} className="text-slate-500" />
+                        ) : (
+                          <ChevronDown size={20} className="text-slate-500" />
+                        )}
+                      </div>
+                    </button>
+
+                    {isExpanded && (
+                      <div className="border-t border-slate-100 bg-slate-50/70 p-4 sm:p-5">
+                        <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                          <div>
+                            <h4 className="font-semibold text-slate-800">
+                              Applicants ({visibleApplicants.length} of {group.applicants.length})
                             </h4>
 
-                            <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-600">
-                              {profile.bio}
+                            <p className="mt-1 text-xs text-slate-500">
+                              Sorted by highest Job Match score. Resume ATS scores are shown
+                              separately.
                             </p>
                           </div>
-                        )}
-                      </>
-                    ) : (
-                      <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-700">
-                        Candidate profile could not be loaded.
-                      </p>
-                    )}
 
-                    {application.coverLetter && (
-                      <div className="mt-6 rounded-xl bg-slate-50 p-5">
-                        <h4 className="text-sm font-semibold text-slate-800">Cover Letter</h4>
-
-                        <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-600">
-                          {application.coverLetter}
-                        </p>
-                      </div>
-                    )}
-
-                    <div className="mt-6 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-5">
-                      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                        <div>
-                          <h4 className="text-base font-bold text-slate-900">
-                            ATS Resume Evaluation
-                          </h4>
-                          <p className="mt-1 text-sm text-slate-500">
-                            Analysis of the resume submitted with this application
-                          </p>
+                          <button
+                            type="button"
+                            onClick={() => void handleRejectAllExceptSelected(group.jobId)}
+                            disabled={bulkUpdatingJobId === group.jobId || !hasApplicantsToReject}
+                            className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {bulkUpdatingJobId === group.jobId
+                              ? 'Rejecting applicants...'
+                              : 'Reject All Except Selected'}
+                          </button>
                         </div>
 
-                        {atsResume?.atsScore ? (
-                          <div className="flex items-center gap-3 rounded-xl border border-indigo-100 bg-white px-4 py-3">
-                            <div>
-                              <p className="text-xs font-medium text-slate-500">ATS Score</p>
-                              <p className="text-2xl font-bold text-indigo-700">
-                                {atsResume.atsScore.totalScore}
-                                <span className="text-sm text-slate-400"> / 100</span>
-                              </p>
-                            </div>
+                        <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+                          <div className="relative flex-1">
+                            <Search
+                              size={18}
+                              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                            />
+
+                            <input
+                              type="text"
+                              value={jobSearchTerms[group.jobId] ?? ''}
+                              onChange={(event) =>
+                                setJobSearchTerms((previous) => ({
+                                  ...previous,
+                                  [group.jobId]: event.target.value,
+                                }))
+                              }
+                              placeholder="Search candidates by name or skills..."
+                              className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            />
                           </div>
-                        ) : (
-                          <span className="rounded-lg bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-700">
-                            ATS score unavailable
-                          </span>
-                        )}
-                      </div>
 
-                      {atsResume?.atsScore && (
-                        <div className="mt-5">
-                          <h5 className="mb-3 text-sm font-semibold text-slate-800">
-                            Score Breakdown
-                          </h5>
+                          <div className="relative sm:w-56">
+                            <Filter
+                              size={17}
+                              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                            />
 
-                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            {(
-                              [
-                                [
-                                  'Contact Information',
-                                  atsResume.atsScore.breakdown.contactInformation,
-                                ],
-                                [
-                                  'Professional Summary',
-                                  atsResume.atsScore.breakdown.professionalSummary,
-                                ],
-                                ['Skills', atsResume.atsScore.breakdown.skills],
-                                ['Experience', atsResume.atsScore.breakdown.experience],
-                                ['Education', atsResume.atsScore.breakdown.education],
-                                ['Projects', atsResume.atsScore.breakdown.projects],
-                                ['Certifications', atsResume.atsScore.breakdown.certifications],
-                              ] as [string, number][]
-                            ).map(([label, score]) => (
-                              <div
-                                key={label}
-                                className="rounded-xl border border-slate-100 bg-white p-3"
-                              >
-                                <div className="flex justify-between gap-2">
-                                  <span className="text-xs font-medium text-slate-600">
-                                    {label}
-                                  </span>
-                                  <span className="text-xs font-bold text-indigo-700">{score}</span>
-                                </div>
+                            <select
+                              value={selectedStatus}
+                              onChange={(event) =>
+                                setJobStatusFilters((previous) => ({
+                                  ...previous,
+                                  [group.jobId]: event.target.value as StatusFilter,
+                                }))
+                              }
+                              className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-9 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            >
+                              <option value="ALL">All Statuses</option>
 
-                                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                                  <div
-                                    className="h-full rounded-full bg-indigo-500"
-                                    style={{
-                                      width: `${Math.max(0, Math.min(100, score))}%`,
-                                    }}
-                                  />
-                                </div>
-                              </div>
-                            ))}
+                              {statusOptions.map((status) => (
+                                <option key={status} value={status}>
+                                  {getStatusLabel(status)}
+                                </option>
+                              ))}
+                            </select>
                           </div>
                         </div>
-                      )}
 
-                      {atsResume?.analysis && (
-                        <div className="mt-6 space-y-5">
-                          {atsResume.analysis.professionalSummary && (
-                            <div>
-                              <h5 className="text-sm font-semibold text-slate-800">
-                                Resume Summary
-                              </h5>
-                              <p className="mt-2 text-sm leading-6 text-slate-600">
-                                {atsResume.analysis.professionalSummary}
-                              </p>
-                            </div>
+                        <div className="space-y-4">
+                          {visibleApplicants.length === 0 && (
+                            <p className="rounded-xl bg-white p-6 text-center text-sm text-slate-500">
+                              No applicants match your search or status filter.
+                            </p>
                           )}
 
-                          <div className="grid gap-5 md:grid-cols-2">
-                            <div>
-                              <h5 className="text-sm font-semibold text-emerald-700">Strengths</h5>
-                              {atsResume.analysis.strengths.length > 0 ? (
-                                <ul className="mt-2 space-y-2">
-                                  {atsResume.analysis.strengths.map((item, index) => (
-                                    <li key={index} className="flex gap-2 text-sm text-slate-600">
-                                      <span className="text-emerald-600">✓</span>
-                                      {item}
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : (
-                                <p className="mt-2 text-sm text-slate-500">
-                                  No strengths available.
-                                </p>
-                              )}
-                            </div>
+                          {visibleApplicants.map((item) => {
+                            const { application, profile, atsResume, jobMatch, interviewReport } =
+                              item;
 
-                            <div>
-                              <h5 className="text-sm font-semibold text-red-700">Weaknesses</h5>
-                              {atsResume.analysis.weaknesses.length > 0 ? (
-                                <ul className="mt-2 space-y-2">
-                                  {atsResume.analysis.weaknesses.map((item, index) => (
-                                    <li key={index} className="flex gap-2 text-sm text-slate-600">
-                                      <span className="text-red-500">•</span>
-                                      {item}
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : (
-                                <p className="mt-2 text-sm text-slate-500">
-                                  No weaknesses available.
-                                </p>
-                              )}
-                            </div>
+                            const candidateName = getCandidateName(item);
+                            const matchPercentage = jobMatch?.matchPercentage;
+                            const resumeScore = atsResume?.atsScore?.totalScore;
+                            const interviewScore =
+                              interviewReport?.status === 'EVALUATED'
+                                ? interviewReport.totalScore
+                                : null;
 
-                            <div>
-                              <h5 className="text-sm font-semibold text-amber-700">
-                                Missing Information
-                              </h5>
-                              {atsResume.analysis.missingInformation.length > 0 ? (
-                                <ul className="mt-2 space-y-2">
-                                  {atsResume.analysis.missingInformation.map((item, index) => (
-                                    <li key={index} className="text-sm text-slate-600">
-                                      • {item}
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : (
-                                <p className="mt-2 text-sm text-slate-500">
-                                  No missing information reported.
-                                </p>
-                              )}
-                            </div>
+                            return (
+                              <div
+                                key={application.id}
+                                className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+                              >
+                                <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                                  <div className="flex min-w-0 items-start gap-3">
+                                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-base font-bold text-indigo-700">
+                                      {candidateName.charAt(0).toUpperCase()}
+                                    </div>
 
-                            <div>
-                              <h5 className="text-sm font-semibold text-blue-700">
-                                Improvement Suggestions
-                              </h5>
-                              {atsResume.analysis.improvementSuggestions.length > 0 ? (
-                                <ul className="mt-2 space-y-2">
-                                  {atsResume.analysis.improvementSuggestions.map((item, index) => (
-                                    <li key={index} className="text-sm text-slate-600">
-                                      • {item}
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : (
-                                <p className="mt-2 text-sm text-slate-500">
-                                  No suggestions available.
-                                </p>
-                              )}
-                            </div>
-                          </div>
+                                    <div className="min-w-0">
+                                      <h4 className="break-words font-bold text-slate-900">
+                                        {candidateName}
+                                      </h4>
+
+                                      <p className="mt-1 text-sm text-slate-500">
+                                        {profile?.professionalTitle ||
+                                          'Professional title not provided'}
+                                      </p>
+
+                                      <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
+                                        {profile?.experience !== undefined && (
+                                          <span>{profile.experience} years experience</span>
+                                        )}
+
+                                        {profile?.location && (
+                                          <span className="flex items-center gap-1">
+                                            <MapPin size={12} />
+                                            {profile.location}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-3">
+                                    <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-2 text-center">
+                                      <p className="text-[11px] font-medium uppercase tracking-wide text-blue-600">
+                                        Resume ATS
+                                      </p>
+
+                                      {typeof resumeScore === 'number' ? (
+                                        <p className="mt-0.5 text-2xl font-bold text-blue-700">
+                                          {Math.round(resumeScore)}%
+                                        </p>
+                                      ) : (
+                                        <p className="mt-1 text-xs font-semibold text-slate-500">
+                                          Unavailable
+                                        </p>
+                                      )}
+                                    </div>
+
+                                    <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-2 text-center">
+                                      <p className="text-[11px] font-medium uppercase tracking-wide text-indigo-600">
+                                        Job Match
+                                      </p>
+
+                                      {typeof matchPercentage === 'number' ? (
+                                        <p className="mt-0.5 text-2xl font-bold text-indigo-700">
+                                          {Math.round(matchPercentage)}%
+                                        </p>
+                                      ) : (
+                                        <p className="mt-1 text-xs font-semibold text-slate-500">
+                                          Unavailable
+                                        </p>
+                                      )}
+                                    </div>
+
+                                    <div className="rounded-xl border border-purple-100 bg-purple-50/70 px-4 py-2 text-center">
+                                      <p className="text-[11px] font-medium uppercase tracking-wide text-purple-600">
+                                        AI Interview
+                                      </p>
+
+                                      {typeof interviewScore === 'number' ? (
+                                        <p className="mt-0.5 text-2xl font-bold text-purple-700">
+                                          {Math.round(interviewScore)}%
+                                        </p>
+                                      ) : (
+                                        <p className="mt-1 text-xs font-semibold text-slate-500">
+                                          {interviewReport?.status === 'SUBMITTED'
+                                            ? 'Pending evaluation'
+                                            : interviewReport?.status === 'IN_PROGRESS'
+                                              ? 'In progress'
+                                              : interviewReport?.status === 'NOT_STARTED'
+                                                ? 'Not started'
+                                                : 'Unavailable'}
+                                        </p>
+                                      )}
+                                    </div>
+
+                                    <span
+                                      className={`inline-flex h-fit items-center rounded-full px-3 py-2 text-xs font-semibold ring-1 ring-inset ${statusStyles[application.status]}`}
+                                    >
+                                      {getStatusLabel(application.status)}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                {typeof matchPercentage === 'number' && (
+                                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-indigo-100">
+                                    <div
+                                      className="h-full rounded-full bg-indigo-600"
+                                      style={{
+                                        width: `${Math.max(0, Math.min(100, matchPercentage))}%`,
+                                      }}
+                                    />
+                                  </div>
+                                )}
+
+                                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                                  <div className="flex flex-wrap gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedApplicant(item)}
+                                      className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                                    >
+                                      <Eye size={15} />
+                                      View Profile
+                                    </button>
+
+                                    {(application.resumeUrl || profile?.resumeUrl) && (
+                                      <a
+                                        href={application.resumeUrl || profile?.resumeUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                                      >
+                                        View Resume
+                                        <ExternalLink size={14} />
+                                      </a>
+                                    )}
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <label
+                                      htmlFor={`status-${application.id}`}
+                                      className="text-xs font-medium text-slate-500"
+                                    >
+                                      Update status
+                                    </label>
+
+                                    <select
+                                      id={`status-${application.id}`}
+                                      value={application.status}
+                                      disabled={
+                                        updatingId === application.id ||
+                                        bulkUpdatingJobId === group.jobId ||
+                                        application.status === 'WITHDRAWN'
+                                      }
+                                      onChange={(event) =>
+                                        void handleStatusChange(
+                                          application.id,
+                                          event.target.value as RecruiterApplicationStatus
+                                        )
+                                      }
+                                      className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 outline-none focus:border-blue-500 disabled:opacity-50"
+                                    >
+                                      {statusOptions.map((status) => (
+                                        <option
+                                          key={status}
+                                          value={status}
+                                          disabled={status === 'WITHDRAWN'}
+                                        >
+                                          {getStatusLabel(status)}
+                                        </option>
+                                      ))}
+                                    </select>
+
+                                    {updatingId === application.id && (
+                                      <span className="text-xs text-blue-600">Updating...</span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
-                      )}
-
-                      {!atsResume && (
-                        <p className="mt-4 text-sm text-slate-500">
-                          No ATS report is available for the resume submitted with this application.
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="flex flex-wrap gap-3">
-                        {(application.resumeUrl || profile?.resumeUrl) && (
-                          <a
-                            href={application.resumeUrl || profile?.resumeUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                          >
-                            View Resume
-                            <ExternalLink size={16} />
-                          </a>
-                        )}
                       </div>
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        <label
-                          htmlFor={`status-${application.id}`}
-                          className="text-sm font-medium text-slate-600"
-                        >
-                          Update Status
-                        </label>
-
-                        <select
-                          id={`status-${application.id}`}
-                          value={application.status}
-                          disabled={
-                            updatingId === application.id || application.status === 'WITHDRAWN'
-                          }
-                          onChange={(event) =>
-                            void handleStatusChange(
-                              application.id,
-                              event.target.value as RecruiterApplicationStatus
-                            )
-                          }
-                          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {statusOptions.map((status) => (
-                            <option key={status} value={status} disabled={status === 'WITHDRAWN'}>
-                              {status.replace('_', ' ')}
-                            </option>
-                          ))}
-                        </select>
-
-                        {updatingId === application.id && (
-                          <span className="text-xs font-medium text-blue-600">Updating...</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ))
+                    )}
+                  </article>
+                );
+              })
             )}
           </section>
         </div>
       </div>
+      {selectedApplicant && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4"
+          onClick={() => setSelectedApplicant(null)}
+        >
+          <div
+            className="my-auto max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">
+                  Candidate profile
+                </p>
+
+                <h2 className="mt-1 text-xl font-bold text-slate-900">
+                  {getCandidateName(selectedApplicant)}
+                </h2>
+
+                <p className="mt-1 text-sm text-slate-500">
+                  {selectedApplicant.profile?.professionalTitle ||
+                    'Professional title not provided'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedApplicant(null)}
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
+                aria-label="Close profile"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {selectedApplicant.profile ? (
+              <div className="mt-6 space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <p className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                      <Briefcase size={14} />
+                      Experience
+                    </p>
+
+                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                      {selectedApplicant.profile.experience} years
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <p className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                      <MapPin size={14} />
+                      Location
+                    </p>
+
+                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                      {selectedApplicant.profile.location || 'Not provided'}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <p className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                      <GraduationCap size={14} />
+                      Education
+                    </p>
+
+                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                      {selectedApplicant.profile.education || 'Not provided'}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <p className="text-xs font-semibold text-slate-500">Application status</p>
+
+                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                      {getStatusLabel(selectedApplicant.application.status)}
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">Skills</h3>
+
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {selectedApplicant.profile.skills?.length ? (
+                      selectedApplicant.profile.skills.map((skill, index) => (
+                        <span
+                          key={`${skill}-${index}`}
+                          className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700"
+                        >
+                          {skill}
+                        </span>
+                      ))
+                    ) : (
+                      <p className="text-sm text-slate-500">No skills provided.</p>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">About candidate</h3>
+
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-600">
+                    {selectedApplicant.profile.bio || 'No profile summary provided.'}
+                  </p>
+                </div>
+
+                {selectedApplicant.application.coverLetter && (
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">Cover letter</h3>
+
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-600">
+                      {selectedApplicant.application.coverLetter}
+                    </p>
+                  </div>
+                )}
+
+                <section className="rounded-xl border border-blue-100 bg-blue-50/50 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold text-slate-900">Resume ATS Analysis</h3>
+                      <p className="mt-1 text-xs text-slate-500">Overall resume quality score</p>
+                    </div>
+
+                    <p className="text-2xl font-bold text-blue-700">
+                      {typeof selectedApplicant.atsResume?.atsScore?.totalScore === 'number'
+                        ? `${Math.round(selectedApplicant.atsResume.atsScore.totalScore)}%`
+                        : 'N/A'}
+                    </p>
+                  </div>
+
+                  {selectedApplicant.atsResume?.atsScore?.breakdown ? (
+                    <div className="mt-4 space-y-3">
+                      {Object.entries(selectedApplicant.atsResume.atsScore.breakdown).map(
+                        ([key, value]) => (
+                          <div key={key}>
+                            <div className="mb-1 flex justify-between text-xs">
+                              <span className="font-medium capitalize text-slate-600">
+                                {key.replace(/([A-Z])/g, ' $1')}
+                              </span>
+                              <span className="font-semibold text-slate-800">{value}%</span>
+                            </div>
+
+                            <div className="h-1.5 overflow-hidden rounded-full bg-blue-100">
+                              <div
+                                className="h-full rounded-full bg-blue-600"
+                                style={{
+                                  width: `${Math.max(0, Math.min(100, value))}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-sm text-slate-500">
+                      Resume ATS scoring is not available for this resume.
+                    </p>
+                  )}
+                </section>
+
+                <section className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold text-slate-900">Job Match Analysis</h3>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Resume relevance to this specific job
+                      </p>
+                    </div>
+
+                    <p className="text-2xl font-bold text-indigo-700">
+                      {typeof selectedApplicant.jobMatch?.matchPercentage === 'number'
+                        ? `${Math.round(selectedApplicant.jobMatch.matchPercentage)}%`
+                        : 'N/A'}
+                    </p>
+                  </div>
+
+                  {selectedApplicant.jobMatch ? (
+                    <div className="mt-4 space-y-4">
+                      <p className="text-sm leading-6 text-slate-600">
+                        {selectedApplicant.jobMatch.summary}
+                      </p>
+
+                      <div>
+                        <h4 className="text-sm font-semibold text-emerald-700">Matching Skills</h4>
+
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {(selectedApplicant.jobMatch.matchingSkills ?? []).length > 0 ? (
+                            (selectedApplicant.jobMatch.matchingSkills ?? []).map(
+                              (skill, index) => (
+                                <span
+                                  key={`${skill}-${index}`}
+                                  className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700"
+                                >
+                                  {skill}
+                                </span>
+                              )
+                            )
+                          ) : (
+                            <p className="text-xs text-slate-500">No matching skills identified.</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <h4 className="text-sm font-semibold text-red-700">Missing Skills</h4>
+
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {(selectedApplicant.jobMatch.missingSkills ?? []).length > 0 ? (
+                            (selectedApplicant.jobMatch.missingSkills ?? []).map((skill, index) => (
+                              <span
+                                key={`${skill}-${index}`}
+                                className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700"
+                              >
+                                {skill}
+                              </span>
+                            ))
+                          ) : (
+                            <p className="text-xs text-slate-500">No missing skills identified.</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <h4 className="text-sm font-semibold text-slate-800">Experience Match</h4>
+
+                        <p className="mt-2 text-sm text-slate-600">
+                          {selectedApplicant.jobMatch.experienceMatch.explanation}
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-500">
+                          Candidate:{' '}
+                          {selectedApplicant.jobMatch.experienceMatch.candidateExperience}
+                          {' · '}
+                          Required: {selectedApplicant.jobMatch.experienceMatch.requiredExperience}
+                        </p>
+                      </div>
+
+                      {(selectedApplicant.jobMatch.strengths ?? []).length > 0 && (
+                        <div>
+                          <h4 className="text-sm font-semibold text-emerald-700">Strengths</h4>
+
+                          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
+                            {(selectedApplicant.jobMatch.strengths ?? []).map((item, index) => (
+                              <li key={index}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {(selectedApplicant.jobMatch.weaknesses ?? []).length > 0 && (
+                        <div>
+                          <h4 className="text-sm font-semibold text-amber-700">Areas to Review</h4>
+
+                          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
+                            {(selectedApplicant.jobMatch.weaknesses ?? []).map((item, index) => (
+                              <li key={index}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {(selectedApplicant.jobMatch.recommendations ?? []).length > 0 && (
+                        <div>
+                          <h4 className="text-sm font-semibold text-slate-800">Recommendations</h4>
+
+                          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
+                            {(selectedApplicant.jobMatch.recommendations ?? []).map(
+                              (item, index) => (
+                                <li key={index}>{item}</li>
+                              )
+                            )}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-sm text-slate-500">
+                      Job match analysis is not available for this application yet.
+                    </p>
+                  )}
+                </section>
+                {/* AI Interview Evaluation */}
+                <section className="rounded-xl border border-purple-100 bg-purple-50/40 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold text-slate-900">AI Interview Evaluation</h3>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Candidate interview performance and question-wise feedback
+                      </p>
+                    </div>
+
+                    <div className="text-right">
+                      <p className="text-xs font-medium uppercase tracking-wide text-purple-600">
+                        Interview Score
+                      </p>
+                      <p className="text-2xl font-bold text-purple-700">
+                        {selectedApplicant.interviewReport?.status === 'EVALUATED' &&
+                        typeof selectedApplicant.interviewReport.totalScore === 'number'
+                          ? `${Math.round(selectedApplicant.interviewReport.totalScore)}%`
+                          : 'N/A'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3">
+                    <span className="inline-flex rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700">
+                      Status: {selectedApplicant.interviewReport?.status || 'UNAVAILABLE'}
+                    </span>
+                  </div>
+
+                  {!selectedApplicant.interviewReport ? (
+                    <p className="mt-4 text-sm text-slate-500">
+                      Interview report is currently unavailable.
+                    </p>
+                  ) : selectedApplicant.interviewReport.status === 'NOT_STARTED' ? (
+                    <p className="mt-4 text-sm text-slate-500">
+                      The candidate has not started the AI interview.
+                    </p>
+                  ) : selectedApplicant.interviewReport.status === 'IN_PROGRESS' ? (
+                    <p className="mt-4 text-sm text-slate-500">
+                      The candidate is currently taking the AI interview. The report will be
+                      available after submission.
+                    </p>
+                  ) : selectedApplicant.interviewReport.status === 'SUBMITTED' ? (
+                    <div className="mt-4">
+                      <p className="text-sm text-slate-600">
+                        The candidate submitted the interview. Evaluation is pending.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleEvaluateInterview(selectedApplicant.application.id)
+                        }
+                        disabled={evaluatingApplicationId === selectedApplicant.application.id}
+                        className="mt-4 rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {evaluatingApplicationId === selectedApplicant.application.id
+                          ? 'Evaluating interview...'
+                          : 'Generate Interview Evaluation'}
+                      </button>
+                    </div>
+                  ) : selectedApplicant.interviewReport.status === 'EVALUATED' &&
+                    selectedApplicant.interviewReport.evaluation ? (
+                    <div className="mt-5 space-y-5">
+                      <div>
+                        <h4 className="text-sm font-semibold text-slate-900">Overall Evaluation</h4>
+                        <p className="mt-2 text-sm leading-6 text-slate-600">
+                          {selectedApplicant.interviewReport.evaluation.summary}
+                        </p>
+                      </div>
+
+                      <div>
+                        <h4 className="text-sm font-semibold text-slate-900">
+                          Question-wise Evaluation
+                        </h4>
+                        <div className="mt-3 space-y-4">
+                          {selectedApplicant.interviewReport.evaluation.questionEvaluations.map(
+                            (question) => {
+                              const percentage =
+                                question.maxScore > 0
+                                  ? (question.score / question.maxScore) * 100
+                                  : 0;
+
+                              return (
+                                <div
+                                  key={question.questionNumber}
+                                  className="rounded-xl border border-slate-200 bg-white p-4"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <h5 className="text-sm font-semibold text-slate-900">
+                                      Question {question.questionNumber}
+                                    </h5>
+                                    <span className="text-sm font-bold text-purple-700">
+                                      {question.score}/{question.maxScore}
+                                    </span>
+                                  </div>
+
+                                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+                                    <div
+                                      className="h-full rounded-full bg-purple-600"
+                                      style={{
+                                        width: `${Math.max(0, Math.min(100, percentage))}%`,
+                                      }}
+                                    />
+                                  </div>
+
+                                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                                    {[
+                                      {
+                                        label: 'Technical accuracy',
+                                        value: question.technicalAccuracy,
+                                      },
+                                      { label: 'Relevance', value: question.relevance },
+                                      { label: 'Completeness', value: question.completeness },
+                                    ].map((criterion) => (
+                                      <div
+                                        key={criterion.label}
+                                        className="rounded-lg bg-slate-50 p-3"
+                                      >
+                                        <p className="text-xs text-slate-500">{criterion.label}</p>
+                                        <p className="mt-1 text-sm font-bold text-slate-800">
+                                          {criterion.value}%
+                                        </p>
+                                      </div>
+                                    ))}
+                                  </div>
+
+                                  <p className="mt-4 text-sm leading-6 text-slate-600">
+                                    {question.feedback}
+                                  </p>
+
+                                  {(question.strengths ?? []).length > 0 && (
+                                    <div className="mt-3">
+                                      <h6 className="text-xs font-semibold text-emerald-700">
+                                        Strengths
+                                      </h6>
+                                      <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-600">
+                                        {(question.strengths ?? []).map((strength, index) => (
+                                          <li key={index}>{strength}</li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                  )}
+
+                                  {(question.improvements ?? []).length > 0 && (
+                                    <div className="mt-3">
+                                      <h6 className="text-xs font-semibold text-amber-700">
+                                        Areas to improve
+                                      </h6>
+                                      <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-600">
+                                        {(question.improvements ?? []).map((improvement, index) => (
+                                          <li key={index}>{improvement}</li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            }
+                          )}
+                        </div>
+                      </div>
+
+                      {(selectedApplicant.interviewReport.evaluation.overallStrengths ?? [])
+                        .length > 0 && (
+                        <div>
+                          <h4 className="text-sm font-semibold text-emerald-700">
+                            Overall Strengths
+                          </h4>
+                          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
+                            {(
+                              selectedApplicant.interviewReport.evaluation.overallStrengths ?? []
+                            ).map((strength, index) => (
+                              <li key={index}>{strength}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {(selectedApplicant.interviewReport.evaluation.areasForImprovement ?? [])
+                        .length > 0 && (
+                        <div>
+                          <h4 className="text-sm font-semibold text-amber-700">
+                            Overall Areas for Improvement
+                          </h4>
+                          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
+                            {(
+                              selectedApplicant.interviewReport.evaluation.areasForImprovement ?? []
+                            ).map((area, index) => (
+                              <li key={index}>{area}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+
+                  <p className="mt-5 border-t border-purple-100 pt-3 text-xs leading-5 text-slate-500">
+                    AI interview scores are decision-support information only. Recruiters must
+                    review the candidate&apos;s answers and other qualifications before making a
+                    hiring decision. No candidate is automatically rejected based on this score.
+                  </p>
+                </section>
+
+                <p className="text-xs leading-5 text-slate-500">
+                  ATS scores are decision-support information. Review the candidate&apos;s
+                  experience, skills, and application before making a hiring decision.
+                </p>
+
+                <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                  {(selectedApplicant.application.resumeUrl ||
+                    selectedApplicant.profile.resumeUrl) && (
+                    <a
+                      href={
+                        selectedApplicant.application.resumeUrl ||
+                        selectedApplicant.profile.resumeUrl
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+                    >
+                      Open Resume
+                      <ExternalLink size={15} />
+                    </a>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-700">
+                Candidate profile could not be loaded.
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setSelectedApplicant(null)}
+              className="mt-6 w-full rounded-lg border border-slate-200 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+      {bulkRejectConfirmation && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-red-50">
+              <X className="text-red-600" size={24} />
+            </div>
+
+            <h2 className="mt-5 text-lg font-bold text-slate-900">Reject applicants?</h2>
+
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              You are about to reject{' '}
+              <span className="font-bold text-red-600">
+                {bulkRejectConfirmation.applicantCount} applicants
+              </span>{' '}
+              for this job. Selected applicants will remain unchanged.
+            </p>
+
+            <p className="mt-3 text-xs text-slate-500">
+              This action updates the application status to Rejected.
+            </p>
+
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setBulkRejectConfirmation(null)}
+                className="flex-1 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void confirmBulkReject()}
+                disabled={bulkUpdatingJobId !== null}
+                className="flex-1 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Reject Applicants
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </RecruiterLayout>
   );
 };

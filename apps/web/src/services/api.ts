@@ -18,6 +18,14 @@ declare module 'axios' {
   }
 }
 
+interface RefreshResponse {
+  success?: boolean;
+  accessToken?: string;
+  data?: {
+    accessToken?: string;
+  };
+}
+
 let isRefreshing = false;
 
 let failedQueue: {
@@ -80,7 +88,6 @@ api.interceptors.response.use(
         failedQueue.push({
           resolve: (token) => {
             originalRequest.headers.Authorization = `Bearer ${token}`;
-
             resolve(api(originalRequest));
           },
           reject,
@@ -91,11 +98,9 @@ api.interceptors.response.use(
     isRefreshing = true;
 
     try {
-      const response = await refreshClient.post<{
-        accessToken: string;
-      }>('/auth/refresh');
+      const response = await refreshClient.post<RefreshResponse>('/auth/refresh');
 
-      const newAccessToken = response.data.accessToken;
+      const newAccessToken = response.data.data?.accessToken ?? response.data.accessToken;
 
       if (!newAccessToken) {
         throw new Error('Refresh response did not contain an access token');

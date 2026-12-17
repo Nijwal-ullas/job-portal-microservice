@@ -1,5 +1,17 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Briefcase, Clock, X, Search, MapPin } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import {
+  ExternalLink,
+  Briefcase,
+  Clock,
+  X,
+  Search,
+  MapPin,
+  Video,
+  ClipboardCheck,
+  Loader2,
+  AlertTriangle,
+} from 'lucide-react';
 
 import WorkerLayout from '../../layouts/WorkerLayout';
 
@@ -16,15 +28,27 @@ import {
   type PublicRecruiterProfile,
 } from '../../services/profileService';
 
+import {
+  getMyInterviewStatuses,
+  type WorkerInterviewStatus,
+} from '../../services/interviewService';
+
 const MyApplications = () => {
+  const navigate = useNavigate();
+
   const [applications, setApplications] = useState<MyApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+  const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null);
 
   const [jobsById, setJobsById] = useState<Record<string, Job>>({});
   const [recruitersById, setRecruitersById] = useState<Record<string, PublicRecruiterProfile>>({});
+
+  const [interviewStatuses, setInterviewStatuses] = useState<Record<string, WorkerInterviewStatus>>(
+    {}
+  );
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -34,13 +58,29 @@ const MyApplications = () => {
 
     const loadApplications = async () => {
       try {
-        const data = await getMyApplications();
+        const [applicationResult, interviewResult] = await Promise.all([
+          getMyApplications(),
+          getMyInterviewStatuses().catch((error) => {
+            console.error('Failed to fetch interview statuses:', error);
+            return [];
+          }),
+        ]);
 
         if (!isActive) return;
 
-        setApplications(data);
+        setApplications(applicationResult);
 
-        const uniqueJobIds = [...new Set(data.map((application) => application.jobId))];
+        const interviewMap: Record<string, WorkerInterviewStatus> = {};
+
+        interviewResult.forEach((interview) => {
+          interviewMap[interview.applicationId] = interview;
+        });
+
+        setInterviewStatuses(interviewMap);
+
+        const uniqueJobIds = [
+          ...new Set(applicationResult.map((application) => application.jobId)),
+        ];
 
         const jobResults = await Promise.all(
           uniqueJobIds.map(async (jobId) => {
@@ -66,13 +106,14 @@ const MyApplications = () => {
 
         setJobsById(jobMap);
 
-        const uniqueRecruiterIds = [...new Set(data.map((application) => application.recruiterId))];
+        const uniqueRecruiterIds = [
+          ...new Set(applicationResult.map((application) => application.recruiterId)),
+        ];
 
         const recruiterResults = await Promise.all(
           uniqueRecruiterIds.map(async (recruiterId) => {
             try {
               const profile = await getPublicRecruiterProfile(recruiterId);
-
               return [recruiterId, profile] as const;
             } catch (error) {
               console.error(`Failed to fetch recruiter ${recruiterId}:`, error);
@@ -113,10 +154,6 @@ const MyApplications = () => {
   }, []);
 
   const handleWithdraw = async (applicationId: string) => {
-    const confirmed = window.confirm('Are you sure you want to withdraw this application?');
-
-    if (!confirmed) return;
-
     try {
       setWithdrawingId(applicationId);
       setError('');
@@ -133,10 +170,10 @@ const MyApplications = () => {
       setMessage('Application withdrawn successfully.');
     } catch (error) {
       console.error('Failed to withdraw application:', error);
-
       setError('Unable to withdraw this application. Please try again.');
     } finally {
       setWithdrawingId(null);
+      setConfirmWithdrawId(null);
     }
   };
 
@@ -151,6 +188,42 @@ const MyApplications = () => {
     };
 
     return styles[status];
+  };
+
+  const getStatusLabel = (status: MyApplication['status']) => {
+    return status === 'INTERVIEW' ? 'WALK-IN INTERVIEW' : status.replaceAll('_', ' ');
+  };
+
+  const getInterviewStatusDetails = (status?: WorkerInterviewStatus['status']) => {
+    switch (status) {
+      case 'IN_PROGRESS':
+        return {
+          label: 'In progress',
+          description: 'You can resume your interview.',
+          style: 'bg-blue-50 text-blue-700 border-blue-200',
+        };
+
+      case 'SUBMITTED':
+        return {
+          label: 'Awaiting evaluation',
+          description: 'Your interview has been submitted.',
+          style: 'bg-amber-50 text-amber-700 border-amber-200',
+        };
+
+      case 'EVALUATED':
+        return {
+          label: 'Evaluated',
+          description: 'Your interview evaluation is ready.',
+          style: 'bg-green-50 text-green-700 border-green-200',
+        };
+
+      default:
+        return {
+          label: 'Not started',
+          description: 'You have not started this interview yet.',
+          style: 'bg-slate-50 text-slate-600 border-slate-200',
+        };
+    }
   };
 
   const filteredApplications = applications.filter((application) => {
@@ -177,7 +250,7 @@ const MyApplications = () => {
           <h1 className="text-2xl font-bold text-slate-900">My Applications</h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Track the status of jobs you have applied for.
+            Track your job applications and AI interview progress.
           </p>
         </div>
 
@@ -212,7 +285,7 @@ const MyApplications = () => {
               <option value="ALL">All Statuses</option>
               <option value="PENDING">Pending</option>
               <option value="SHORTLISTED">Shortlisted</option>
-              <option value="INTERVIEW">Interview</option>
+              <option value="INTERVIEW">Walk-in Interview</option>
               <option value="SELECTED">Selected</option>
               <option value="REJECTED">Rejected</option>
               <option value="WITHDRAWN">Withdrawn</option>
@@ -222,6 +295,7 @@ const MyApplications = () => {
 
         {loading ? (
           <div className="rounded-xl border bg-white p-10 text-center text-slate-500">
+            <Loader2 className="mx-auto mb-3 animate-spin" size={28} />
             Loading your applications...
           </div>
         ) : applications.length === 0 ? (
@@ -255,10 +329,14 @@ const MyApplications = () => {
                 const job = jobsById[application.jobId];
                 const recruiter = recruitersById[application.recruiterId];
 
+                const interview = interviewStatuses[application.id];
+
+                const interviewDetails = getInterviewStatusDetails(interview?.status);
+
                 return (
                   <div
                     key={application.id}
-                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md"
                   >
                     <div className="flex flex-col justify-between gap-4 sm:flex-row">
                       <div className="space-y-3">
@@ -297,7 +375,7 @@ const MyApplications = () => {
 
                           <span className="flex items-center gap-1">
                             <Clock size={15} />
-                            {application.status}
+                            {getStatusLabel(application.status)}
                           </span>
                         </div>
 
@@ -318,22 +396,98 @@ const MyApplications = () => {
                             application.status
                           )}`}
                         >
-                          {application.status.replaceAll('_', ' ')}
+                          {getStatusLabel(application.status)}
                         </span>
 
                         {application.status !== 'WITHDRAWN' &&
                           application.status !== 'SELECTED' && (
                             <button
                               type="button"
-                              onClick={() => handleWithdraw(application.id)}
+                              onClick={() => setConfirmWithdrawId(application.id)}
                               disabled={withdrawingId === application.id}
                               className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               <X size={15} />
-
-                              {withdrawingId === application.id ? 'Withdrawing...' : 'Withdraw'}
+                              Withdraw
                             </button>
                           )}
+
+                        {['PENDING', 'SHORTLISTED', 'INTERVIEW'].includes(application.status) &&
+                          interview?.status !== 'SUBMITTED' &&
+                          interview?.status !== 'EVALUATED' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate(`/worker/interview/${application.id}/instructions`)
+                              }
+                              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                            >
+                              <Video size={16} />
+                              {interview?.status === 'IN_PROGRESS'
+                                ? 'Resume Interview'
+                                : 'Start Interview'}
+                            </button>
+                          )}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      <div className="flex items-start gap-3">
+                        <div className="rounded-lg bg-white p-2 text-blue-600 shadow-sm">
+                          <ClipboardCheck size={20} />
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-sm font-semibold text-slate-800">
+                              AI Interview Status
+                            </h3>
+
+                            <span
+                              className={`rounded-full border px-3 py-1 text-xs font-semibold ${interviewDetails.style}`}
+                            >
+                              {interviewDetails.label}
+                            </span>
+                          </div>
+
+                          <p className="mt-1 text-xs text-slate-500">
+                            {interviewDetails.description}
+                          </p>
+
+                          {interview?.status === 'EVALUATED' && (
+                            <div className="mt-3 rounded-lg border border-green-200 bg-white p-3">
+                              <p className="text-xs font-medium text-slate-500">
+                                AI Interview Score
+                              </p>
+
+                              {typeof interview.totalScore === 'number' ? (
+                                <p className="mt-1 text-2xl font-bold text-green-700">
+                                  {interview.totalScore}
+                                  <span className="ml-1 text-sm font-medium text-slate-400">
+                                    / 100
+                                  </span>
+                                </p>
+                              ) : (
+                                <p className="mt-1 text-sm text-slate-500">
+                                  Evaluation completed. Score unavailable.
+                                </p>
+                              )}
+
+                              {interview.evaluatedAt && (
+                                <p className="mt-1 text-xs text-slate-400">
+                                  Evaluated on{' '}
+                                  {new Date(interview.evaluatedAt).toLocaleDateString()}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {interview?.status === 'SUBMITTED' && interview.submittedAt && (
+                            <p className="mt-2 text-xs text-slate-400">
+                              Submitted on {new Date(interview.submittedAt).toLocaleDateString()}
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -355,6 +509,64 @@ const MyApplications = () => {
           </div>
         )}
       </div>
+
+      {confirmWithdrawId && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !withdrawingId) {
+              setConfirmWithdrawId(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="withdraw-modal-title"
+            className="w-full max-w-md animate-in fade-in zoom-in-95 rounded-2xl bg-white p-6 shadow-2xl duration-200"
+          >
+            <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+              <AlertTriangle size={28} />
+            </div>
+
+            <h2 id="withdraw-modal-title" className="text-xl font-bold text-slate-900">
+              Withdraw Application?
+            </h2>
+
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              Are you sure you want to withdraw this job application? This action may not be
+              reversible, and you may lose your opportunity for this position.
+            </p>
+
+            <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setConfirmWithdrawId(null)}
+                disabled={withdrawingId === confirmWithdrawId}
+                className="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleWithdraw(confirmWithdrawId)}
+                disabled={withdrawingId === confirmWithdrawId}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {withdrawingId === confirmWithdrawId ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    Withdrawing...
+                  </>
+                ) : (
+                  'Yes, Withdraw'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </WorkerLayout>
   );
 };

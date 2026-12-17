@@ -9,10 +9,12 @@ import { GeminiJobMatcher } from './infrastructure/ai/GeminiJobMatcher.js';
 import { HttpJobServiceClient } from './infrastructure/clients/HttpJobServiceClient.js';
 import { MongoJobMatchRepository } from './infrastructure/repositories/MongoJobMatchRepository.js';
 import { HttpProfileServiceClient } from './infrastructure/clients/HttpProfileServiceClient.js';
+import { HttpApplicationServiceClient } from './infrastructure/clients/HttpApplicationServiceClient.js';
 
 import { UploadResume } from './application/use-cases/UploadResume.js';
 import { CalculateAtsScore } from './application/use-cases/CalculateAtsScore.js';
 import { CalculateJobMatch } from './application/use-cases/CalculateJobMatch.js';
+import { CalculateRecruiterJobMatch } from './application/use-cases/CalculateRecruiterJobMatch.js';
 
 import { ResumeController } from './presentation/controllers/ResumeController.js';
 import { createResumeRoutes } from './presentation/routes/ResumeRoutes.js';
@@ -44,6 +46,16 @@ const jobMatcher = new GeminiJobMatcher();
 const jobServiceClient = new HttpJobServiceClient();
 const profileServiceClient = new HttpProfileServiceClient();
 
+const applicationServiceClient = new HttpApplicationServiceClient();
+
+const calculateRecruiterJobMatch = new CalculateRecruiterJobMatch(
+  resumeRepository,
+  jobServiceClient,
+  jobMatcher,
+  jobMatchRepository,
+  applicationServiceClient
+);
+
 const calculateJobMatch = new CalculateJobMatch(
   resumeRepository,
   jobServiceClient,
@@ -52,7 +64,7 @@ const calculateJobMatch = new CalculateJobMatch(
   profileServiceClient
 );
 
-const jobMatchController = new JobMatchController(calculateJobMatch);
+const jobMatchController = new JobMatchController(calculateJobMatch, calculateRecruiterJobMatch);
 
 app.use('/resume', createResumeRoutes(resumeController));
 

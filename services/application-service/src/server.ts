@@ -103,6 +103,64 @@ app.post('/internal/jobs/:jobId/close-applications', async (req, res) => {
   }
 });
 
+app.post('/internal/applications/:applicationId/interview-access', async (req, res) => {
+  try {
+    const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
+    const providedSecret = req.headers['x-internal-service-secret'];
+
+    if (!internalSecret || providedSecret !== internalSecret) {
+      res.status(403).json({
+        success: false,
+        message: 'Internal service authorization failed',
+      });
+      return;
+    }
+
+    const applicationId = req.params.applicationId;
+
+    const { workerId } = req.body as {
+      workerId?: string;
+    };
+
+    if (typeof applicationId !== 'string' || !workerId?.trim()) {
+      res.status(400).json({
+        success: false,
+        message: 'Application ID and worker ID are required',
+      });
+      return;
+    }
+
+    const application = await applicationRepository.findById(applicationId);
+
+    if (!application || application.workerId !== workerId) {
+      res.status(404).json({
+        success: false,
+        message: 'Application not found or access denied',
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        authorized: true,
+        applicationId: application.id,
+        workerId: application.workerId,
+        jobId: application.jobId,
+        recruiterId: application.recruiterId,
+        applicationStatus: application.status,
+      },
+    });
+  } catch (error) {
+    console.error('Interview application verification error:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to verify interview application',
+    });
+  }
+});
+
 const applicationRoutes = createApplicationRoutes(applicationController, authenticate);
 
 app.post('/internal/applications/:applicationId/ats-access', async (req, res) => {

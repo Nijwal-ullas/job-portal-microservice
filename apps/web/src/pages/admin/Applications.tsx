@@ -45,6 +45,12 @@ const filters: FilterStatus[] = [
   'WITHDRAWN',
 ];
 
+const getStatusLabel = (status: string) => {
+  if (status === 'INTERVIEW') return 'Walk-in Interview';
+
+  return status.charAt(0) + status.slice(1).toLowerCase();
+};
+
 const Applications = () => {
   const [applications, setApplications] = useState<AdminWorkerApplication[]>([]);
   const [workers, setWorkers] = useState<AdminWorker[]>([]);
@@ -146,7 +152,7 @@ const Applications = () => {
       bg: 'bg-amber-500/10',
     },
     {
-      label: 'Interview',
+      label: 'Walk-in Interview',
       value: countByStatus('INTERVIEW'),
       icon: Users,
       color: 'text-purple-400',
@@ -256,7 +262,7 @@ const Applications = () => {
                   : 'border border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-500 hover:text-white'
               }`}
             >
-              {item === 'ALL' ? 'All Applications' : item.charAt(0) + item.slice(1).toLowerCase()}
+              {item === 'ALL' ? 'All Applications' : getStatusLabel(item)}
               {item !== 'ALL' && <span className="ml-2 opacity-70">{countByStatus(item)}</span>}
             </button>
           ))}
@@ -308,7 +314,7 @@ const Applications = () => {
                           statusStyles[application.status]
                         }`}
                       >
-                        {application.status}
+                        {getStatusLabel(application.status)}
                       </span>
                     </td>
 
@@ -399,7 +405,7 @@ const Applications = () => {
                     statusStyles[selectedApplication.status]
                   }`}
                 >
-                  {selectedApplication.status}
+                  {getStatusLabel(selectedApplication.status)}
                 </span>
               </div>
 

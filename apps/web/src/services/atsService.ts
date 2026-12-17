@@ -90,6 +90,14 @@ export const getJobMatch = async (jobId: string): Promise<JobMatchAnalysis> => {
   return response.data.data;
 };
 
+export const getRecruiterJobMatch = async (applicationId: string): Promise<JobMatchAnalysis> => {
+  const response = await api.get<ApiResponse<JobMatchAnalysis>>(
+    `/ats/job-match/recruiter/${encodeURIComponent(applicationId)}`
+  );
+
+  return response.data.data;
+};
+
 export interface SavedJobMatch {
   jobId: string;
   resumeId: string;

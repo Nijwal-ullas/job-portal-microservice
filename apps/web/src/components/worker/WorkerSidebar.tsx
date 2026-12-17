@@ -4,7 +4,7 @@ import {
   Search,
   BriefcaseBusiness,
   UserRound,
-  // FileText,
+  FileText,
   // BrainCircuit,
   // Sparkles,
   // MessageCircle,
@@ -41,14 +41,14 @@ const workspaceItems: SidebarItem[] = [
     path: '/worker/profile',
     icon: UserRound,
   },
+  {
+    label: 'Resume ATS Score',
+    path: '/worker/resume',
+    icon: FileText,
+  },
 ];
 
 // const careerItems: SidebarItem[] = [
-//   {
-//     label: 'Resume ATS Score',
-//     path: '/worker/resume',
-//     icon: FileText,
-//   },
 //   {
 //     label: 'AI Resume Analysis',
 //     path: '/worker/resume-analysis',

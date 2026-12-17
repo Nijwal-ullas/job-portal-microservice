@@ -49,6 +49,10 @@ function Jobs() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [actionId, setActionId] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    job: AdminJob;
+    action: 'ARCHIVE' | 'RESTORE';
+  } | null>(null);
 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -127,57 +131,60 @@ function Jobs() {
     return recruiter?.companyName || 'Recruiter information unavailable';
   };
 
-  const handleArchive = async (job: AdminJob) => {
-    const confirmed = window.confirm(`Are you sure you want to archive "${job.title}"?`);
-
-    if (!confirmed) return;
-
-    setActionId(job.id);
-    setError('');
-    setSuccess('');
-
-    try {
-      await deleteAdminJob(job.id);
-
-      const updatedJob = { ...job, isArchived: true };
-
-      setJobs((current) => current.map((item) => (item.id === job.id ? updatedJob : item)));
-
-      setSelectedJob((current) => (current?.id === job.id ? updatedJob : current));
-
-      setSuccess('Job archived successfully.');
-    } catch (err) {
-      console.error('Failed to archive job:', err);
-      setError('Unable to archive this job. Please try again.');
-    } finally {
-      setActionId(null);
-    }
+  const handleArchive = (job: AdminJob) => {
+    setPendingAction({ job, action: 'ARCHIVE' });
   };
 
-  const handleRestore = async (job: AdminJob) => {
-    const confirmed = window.confirm(`Are you sure you want to restore "${job.title}"?`);
+  const handleRestore = (job: AdminJob) => {
+    setPendingAction({ job, action: 'RESTORE' });
+  };
 
-    if (!confirmed) return;
+  const confirmJobAction = async () => {
+    if (!pendingAction) return;
+
+    const { job, action } = pendingAction;
 
     setActionId(job.id);
     setError('');
     setSuccess('');
+    setPendingAction(null);
 
     try {
-      await restoreAdminJob(job.id);
+      if (action === 'ARCHIVE') {
+        await deleteAdminJob(job.id);
 
-      const updatedJob = { ...job, isArchived: false };
+        const updatedJob = { ...job, isArchived: true };
 
-      setJobs((current) => current.map((item) => (item.id === job.id ? updatedJob : item)));
+        setJobs((current) => current.map((item) => (item.id === job.id ? updatedJob : item)));
 
-      setSelectedJob((current) => (current?.id === job.id ? updatedJob : current));
+        setSelectedJob((current) => (current?.id === job.id ? updatedJob : current));
 
-      setSuccess(
-        `Job restored successfully. Its previous status (${job.status}) has been retained.`
-      );
+        setSuccess('Job archived successfully.');
+      } else {
+        await restoreAdminJob(job.id);
+
+        const updatedJob = {
+          ...job,
+          isArchived: false,
+          archivedAt: undefined,
+          archivedBy: undefined,
+          archiveReason: undefined,
+        };
+
+        setJobs((current) => current.map((item) => (item.id === job.id ? updatedJob : item)));
+
+        setSelectedJob((current) => (current?.id === job.id ? updatedJob : current));
+
+        setSuccess('Job restored successfully.');
+      }
     } catch (err) {
-      console.error('Failed to restore job:', err);
-      setError('Unable to restore this job. Please try again.');
+      console.error(`Failed to ${action.toLowerCase()} job:`, err);
+
+      setError(
+        action === 'ARCHIVE'
+          ? 'Unable to archive this job. Please try again.'
+          : 'Unable to restore this job. Please try again.'
+      );
     } finally {
       setActionId(null);
     }
@@ -668,6 +675,53 @@ function Jobs() {
                 className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {pendingAction && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
+            <div
+              className={`flex h-12 w-12 items-center justify-center rounded-xl ${
+                pendingAction.action === 'ARCHIVE'
+                  ? 'bg-amber-500/10 text-amber-400'
+                  : 'bg-emerald-500/10 text-emerald-400'
+              }`}
+            >
+              {pendingAction.action === 'ARCHIVE' ? <Archive size={23} /> : <RotateCcw size={23} />}
+            </div>
+
+            <h2 className="mt-5 text-lg font-bold text-white">
+              {pendingAction.action === 'ARCHIVE' ? 'Archive this job?' : 'Restore this job?'}
+            </h2>
+
+            <p className="mt-2 text-sm leading-6 text-slate-400">
+              {pendingAction.action === 'ARCHIVE'
+                ? `Are you sure you want to archive "${pendingAction.job.title}"? It will no longer appear in public job listings.`
+                : `Are you sure you want to restore "${pendingAction.job.title}"?`}
+            </p>
+
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setPendingAction(null)}
+                className="flex-1 rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-300 hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void confirmJobAction()}
+                className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold text-white ${
+                  pendingAction.action === 'ARCHIVE'
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {pendingAction.action === 'ARCHIVE' ? 'Archive Job' : 'Restore Job'}
               </button>
             </div>
           </div>

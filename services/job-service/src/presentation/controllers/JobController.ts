@@ -239,7 +239,7 @@ export class JobController {
       const job = await this.adminArchiveJob.execute({
         jobId,
         adminId,
-        reason: req.body.reason,
+        reason: req.body?.reason,
       });
 
       res.status(200).json({

@@ -29,6 +29,8 @@ const PROFILE_SERVICE_URL = process.env.PROFILE_SERVICE_URL || 'http://localhost
 const JOB_SERVICE_URL = process.env.JOB_SERVICE_URL || 'http://localhost:4025';
 const APPLICATION_URL = process.env.APPLICATION_URL || 'http://localhost:4030';
 const ATS_SERVICE_URL = process.env.ATS_SERVICE_URL || 'http://localhost:4040';
+const AI_INTERVIEW_SERVICE_URL = process.env.AI_INTERVIEW_SERVICE_URL || 'http://localhost:4045';
+const INTERNAL_SERVICE_SECRET = process.env.INTERNAL_SERVICE_SECRET;
 
 app.use('/api/auth/me', authenticate);
 
@@ -87,6 +89,39 @@ app.use(
     target: ATS_SERVICE_URL,
     changeOrigin: true,
     pathRewrite: (path) => path.replace(/^\/api\/ats/, ''),
+  })
+);
+
+app.use('/api/ai-interviews', authenticate, (req, res, next) => {
+  if (!INTERNAL_SERVICE_SECRET) {
+    res.status(500).json({
+      success: false,
+      message: 'Internal service authentication is not configured',
+    });
+    return;
+  }
+
+  const user = res.locals.user as {
+    userId: string;
+    email: string;
+    role: string;
+  };
+
+  req.headers['x-authenticated-user-id'] = user.userId;
+  req.headers['x-authenticated-user-email'] = user.email;
+  req.headers['x-authenticated-user-role'] = user.role;
+
+  req.headers['x-internal-service-secret'] = INTERNAL_SERVICE_SECRET;
+
+  next();
+});
+
+app.use(
+  '/api/ai-interviews',
+  createProxyMiddleware({
+    target: AI_INTERVIEW_SERVICE_URL,
+    changeOrigin: true,
+    pathRewrite: (path) => `/api/interviews${path}`,
   })
 );
 
