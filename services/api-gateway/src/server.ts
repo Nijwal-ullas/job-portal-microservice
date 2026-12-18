@@ -2,10 +2,13 @@ import express from 'express';
 import dotenv from 'dotenv';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { authenticate } from './middlewares/authenticate.js';
+import { createServer } from 'node:http';
+import type { Socket } from 'node:net';
 
 dotenv.config();
 
 const app = express();
+const httpServer = createServer(app);
 
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', 'http://localhost:5173');
@@ -30,6 +33,7 @@ const JOB_SERVICE_URL = process.env.JOB_SERVICE_URL || 'http://localhost:4025';
 const APPLICATION_URL = process.env.APPLICATION_URL || 'http://localhost:4030';
 const ATS_SERVICE_URL = process.env.ATS_SERVICE_URL || 'http://localhost:4040';
 const AI_INTERVIEW_SERVICE_URL = process.env.AI_INTERVIEW_SERVICE_URL || 'http://localhost:4045';
+const MESSAGE_SERVICE_URL = process.env.MESSAGE_SERVICE_URL || 'http://localhost:4060';
 const INTERNAL_SERVICE_SECRET = process.env.INTERNAL_SERVICE_SECRET;
 
 app.use('/api/auth/me', authenticate);
@@ -125,6 +129,22 @@ app.use(
   })
 );
 
+app.use(
+  '/api/messages',
+  createProxyMiddleware({
+    target: `${MESSAGE_SERVICE_URL}/messages`,
+    changeOrigin: true,
+  })
+);
+
+const messageSocketProxy = createProxyMiddleware({
+  target: `${MESSAGE_SERVICE_URL}/socket.io`,
+  changeOrigin: true,
+  ws: true,
+});
+
+app.use('/socket.io', messageSocketProxy);
+
 app.get('/health', (req, res) => {
   res.status(200).json({
     success: true,
@@ -132,6 +152,12 @@ app.get('/health', (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
+httpServer.on('upgrade', (req, socket, head) => {
+  if (req.url?.startsWith('/socket.io')) {
+    messageSocketProxy.upgrade(req, socket as Socket, head);
+  }
+});
+
+httpServer.listen(PORT, () => {
   console.log(`API Gateway running on port ${PORT}`);
 });

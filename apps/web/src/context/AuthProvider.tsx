@@ -1,7 +1,10 @@
-import { useEffect, useState, useCallback, type ReactNode } from 'react';
+import { useEffect, useState, useCallback, useMemo, type ReactNode } from 'react';
+
 import { AuthContext } from './AuthContext';
 import type { User } from './AuthContext';
+
 import api from '../services/api';
+import { createMessageSocket } from '../services/socket';
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -63,6 +66,41 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     }
   }, []);
 
+  const messageSocket = useMemo(() => {
+    if (!accessToken || !user || !['WORKER', 'RECRUITER'].includes(user.role)) {
+      return null;
+    }
+
+    return createMessageSocket(accessToken);
+  }, [accessToken, user]);
+
+  useEffect(() => {
+    if (!messageSocket) return;
+
+    messageSocket.on('connect', () => {
+      console.log('Message Socket connected:', messageSocket.id);
+    });
+
+    messageSocket.on('connection:success', (data) => {
+      console.log('Message Service authenticated:', data);
+    });
+
+    messageSocket.on('connect_error', (error) => {
+      console.error('Message Socket connection failed:', error.message);
+    });
+
+    messageSocket.on('disconnect', (reason) => {
+      console.log('Message Socket disconnected:', reason);
+    });
+
+    messageSocket.connect();
+
+    return () => {
+      messageSocket.disconnect();
+      messageSocket.removeAllListeners();
+    };
+  }, [messageSocket]);
+
   useEffect(() => {
     const handleUnauthorized = () => {
       void logout();
@@ -77,7 +115,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   useEffect(() => {
     const handleTokenRefreshed = (event: Event) => {
-      const customEvent = event as CustomEvent<{ accessToken: string }>;
+      const customEvent = event as CustomEvent<{
+        accessToken: string;
+      }>;
 
       updateAccessToken(customEvent.detail.accessToken);
     };
@@ -94,6 +134,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       value={{
         user,
         accessToken,
+        messageSocket,
         isAuthenticated: Boolean(accessToken && user),
         login,
         updateAccessToken,

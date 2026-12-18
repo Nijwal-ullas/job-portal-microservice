@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   Loader2,
   AlertTriangle,
+  MessageCircle,
 } from 'lucide-react';
 
 import WorkerLayout from '../../layouts/WorkerLayout';
@@ -33,6 +34,8 @@ import {
   type WorkerInterviewStatus,
 } from '../../services/interviewService';
 
+import { getOrCreateConversation } from '../../services/messageService';
+
 const MyApplications = () => {
   const navigate = useNavigate();
 
@@ -42,6 +45,7 @@ const MyApplications = () => {
   const [message, setMessage] = useState('');
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
   const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null);
+  const [openingConversationId, setOpeningConversationId] = useState<string | null>(null);
 
   const [jobsById, setJobsById] = useState<Record<string, Job>>({});
   const [recruitersById, setRecruitersById] = useState<Record<string, PublicRecruiterProfile>>({});
@@ -174,6 +178,23 @@ const MyApplications = () => {
     } finally {
       setWithdrawingId(null);
       setConfirmWithdrawId(null);
+    }
+  };
+
+  const handleMessageRecruiter = async (applicationId: string) => {
+    try {
+      setOpeningConversationId(applicationId);
+      setError('');
+      setMessage('');
+
+      const conversation = await getOrCreateConversation(applicationId);
+
+      navigate(`/worker/messages?conversationId=${encodeURIComponent(conversation.id)}`);
+    } catch (error) {
+      console.error('Failed to open recruiter conversation:', error);
+      setError('Unable to open the conversation. Please try again.');
+    } finally {
+      setOpeningConversationId(null);
     }
   };
 
@@ -398,6 +419,22 @@ const MyApplications = () => {
                         >
                           {getStatusLabel(application.status)}
                         </span>
+
+                        <button
+                          type="button"
+                          onClick={() => handleMessageRecruiter(application.id)}
+                          disabled={openingConversationId === application.id}
+                          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {openingConversationId === application.id ? (
+                            <Loader2 size={16} className="animate-spin" />
+                          ) : (
+                            <MessageCircle size={16} />
+                          )}
+                          {openingConversationId === application.id
+                            ? 'Opening...'
+                            : 'Message Recruiter'}
+                        </button>
 
                         {application.status !== 'WITHDRAWN' &&
                           application.status !== 'SELECTED' && (

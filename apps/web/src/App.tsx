@@ -6,6 +6,7 @@ import Register from './pages/auth/Register';
 import VerifyOtp from './pages/auth/VerifyOtp';
 import ForgotPassword from './pages/auth/ForgotPassword';
 import ResetPassword from './pages/auth/ResetPassword';
+import Messages from './pages/shared/Messages';
 import GuestRoute from './routes/GuestRoute';
 
 import WorkerDashboard from './pages/worker/WorkerDashboard';
@@ -70,6 +71,7 @@ function App() {
                 path="/worker/interview/:applicationId/instructions"
                 element={<InterviewInstructions />}
               />
+              <Route path="/worker/messages" element={<Messages />} />
               <Route
                 path="/worker/interview/:applicationId/pre-check"
                 element={<InterviewPreCheck />}
@@ -85,6 +87,7 @@ function App() {
               <Route path="/recruiter/jobs/:id" element={<JobDetails />} />
               <Route path="/recruiter/jobs/:id/edit" element={<EditJob />} />
               <Route path="/recruiter/profile" element={<RecruiterProfile />} />
+              <Route path="/recruiter/messages" element={<Messages />} />
             </Route>
 
             <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>

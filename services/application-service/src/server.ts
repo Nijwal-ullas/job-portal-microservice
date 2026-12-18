@@ -278,6 +278,75 @@ app.get('/internal/recruiters/:recruiterId/workers/:workerId/access', async (req
   }
 });
 
+app.post('/internal/applications/:applicationId/message-access', async (req, res) => {
+  try {
+    const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
+    const providedSecret = req.headers['x-internal-service-secret'];
+
+    if (!internalSecret || providedSecret !== internalSecret) {
+      res.status(403).json({
+        success: false,
+        message: 'Internal service authorization failed',
+      });
+      return;
+    }
+
+    const applicationId = req.params.applicationId;
+
+    const { userId } = req.body as {
+      userId?: string;
+    };
+
+    if (typeof applicationId !== 'string' || !userId?.trim()) {
+      res.status(400).json({
+        success: false,
+        message: 'Application ID and user ID are required',
+      });
+      return;
+    }
+
+    const application = await applicationRepository.findById(applicationId);
+
+    if (!application) {
+      res.status(404).json({
+        success: false,
+        message: 'Application not found',
+      });
+      return;
+    }
+
+    const isWorker = application.workerId === userId;
+    const isRecruiter = application.recruiterId === userId;
+
+    if (!isWorker && !isRecruiter) {
+      res.status(403).json({
+        success: false,
+        message: 'You are not a participant in this application',
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        authorized: true,
+        applicationId: application.id,
+        jobId: application.jobId,
+        workerId: application.workerId,
+        recruiterId: application.recruiterId,
+        applicationStatus: application.status,
+      },
+    });
+  } catch (error) {
+    console.error('Message application access verification error:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to verify message application access',
+    });
+  }
+});
+
 app.use('/applications', applicationRoutes);
 
 app.use(errorHandler);

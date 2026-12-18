@@ -127,6 +127,47 @@ app.get('/internal/recruiters/:userId/approval-status', async (req, res) => {
   }
 });
 
+app.get('/internal/recruiters/:userId/details', async (req, res) => {
+  try {
+    const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
+    const suppliedSecret = req.headers['x-internal-service-secret'];
+
+    if (!internalSecret || suppliedSecret !== internalSecret) {
+      res.status(401).json({
+        success: false,
+        message: 'Unauthorized internal service request',
+      });
+      return;
+    }
+
+    const userId = String(req.params.userId);
+
+    const profile = await recruiterProfileRepository.findByUserId(userId);
+
+    if (!profile) {
+      res.status(404).json({
+        success: false,
+        message: 'Recruiter profile not found',
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        userId: profile.userId,
+        recruiterName: profile.recruiterName,
+        companyName: profile.companyName,
+      },
+    });
+  } catch {
+    res.status(500).json({
+      success: false,
+      message: 'Unable to retrieve recruiter details',
+    });
+  }
+});
+
 app.get('/health', (req, res) => {
   res.status(200).json({
     success: true,

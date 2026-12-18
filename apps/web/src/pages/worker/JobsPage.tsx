@@ -979,7 +979,6 @@ const JobsPage = () => {
           </div>
         )}
 
-        {/* AI Job Match Analysis Modal */}
         {selectedMatchJob &&
           matchResults[selectedMatchJob.id] &&
           (() => {
@@ -1129,7 +1128,6 @@ const JobsPage = () => {
             );
           })()}
 
-        {/* Apply for Job Modal */}
         {selectedJob && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"

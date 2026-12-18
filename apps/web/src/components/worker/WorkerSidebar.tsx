@@ -7,7 +7,7 @@ import {
   FileText,
   // BrainCircuit,
   // Sparkles,
-  // MessageCircle,
+  MessageCircle,
   // Bell,
   // Video,
   type LucideIcon,
@@ -45,6 +45,11 @@ const workspaceItems: SidebarItem[] = [
     label: 'Resume ATS Score',
     path: '/worker/resume',
     icon: FileText,
+  },
+  {
+    label: 'Messages',
+    path: '/worker/messages',
+    icon: MessageCircle,
   },
 ];
 

@@ -143,6 +143,8 @@ app.get('/internal/users/:userId/status', async (req, res) => {
       success: true,
       data: {
         userId: user.id,
+        name: user.name,
+        email: user.email,
         role: user.role,
         accountStatus: user.accountStatus,
       },

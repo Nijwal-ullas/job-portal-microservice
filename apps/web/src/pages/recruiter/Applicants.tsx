@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Briefcase,
   ChevronDown,
@@ -11,6 +12,8 @@ import {
   X,
   Filter,
   Eye,
+  MessageCircle,
+  Loader2,
 } from 'lucide-react';
 
 import {
@@ -34,6 +37,8 @@ import {
 } from '../../services/interviewService';
 
 import { getWorkerProfileByUserId, type WorkerProfile } from '../../services/profileService';
+
+import { getOrCreateConversation } from '../../services/messageService';
 
 import { getMyJobs, type Job } from '../../services/jobService';
 import RecruiterLayout from '../../layouts/RecruiterLayout';
@@ -86,6 +91,15 @@ const getCandidateName = (item: ApplicantWithProfile) => {
 };
 
 const Applicants = () => {
+  const navigate = useNavigate();
+
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const requestedWorkerId = searchParams.get('workerId');
+  const requestedApplicationId = searchParams.get('applicationId');
+
+  const [openingConversationId, setOpeningConversationId] = useState<string | null>(null);
+
   const [applicantProfiles, setApplicantProfiles] = useState<ApplicantWithProfile[]>([]);
 
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -214,6 +228,43 @@ const Applicants = () => {
     };
   }, []);
 
+  useEffect(() => {
+    if (loading || !requestedApplicationId) return;
+
+    let cancelled = false;
+
+    const openApplicant = () => {
+      if (cancelled) return;
+
+      const applicant = applicantProfiles.find(
+        (item) =>
+          item.application.id === requestedApplicationId &&
+          item.application.workerId === requestedWorkerId
+      );
+
+      if (!applicant) {
+        setError('The applicant for this conversation could not be found.');
+        return;
+      }
+
+      setExpandedJobs((previous) =>
+        previous.includes(applicant.application.jobId)
+          ? previous
+          : [...previous, applicant.application.jobId]
+      );
+
+      setSelectedApplicant(applicant);
+
+      setSearchParams({}, { replace: true });
+    };
+
+    void Promise.resolve().then(openApplicant);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, applicantProfiles, requestedWorkerId, requestedApplicationId, setSearchParams]);
+
   const handleStatusChange = async (applicationId: string, status: RecruiterApplicationStatus) => {
     try {
       setUpdatingId(applicationId);
@@ -251,6 +302,22 @@ const Applicants = () => {
       setError('Unable to update application status. Please try again.');
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handleMessageCandidate = async (applicationId: string) => {
+    try {
+      setOpeningConversationId(applicationId);
+      setError('');
+
+      const conversation = await getOrCreateConversation(applicationId);
+
+      navigate(`/recruiter/messages?conversationId=${encodeURIComponent(conversation.id)}`);
+    } catch (error) {
+      console.error('Failed to open candidate conversation:', error);
+      setError('Unable to open the conversation. Please try again.');
+    } finally {
+      setOpeningConversationId(null);
     }
   };
 
@@ -809,6 +876,21 @@ const Applicants = () => {
                                         <ExternalLink size={14} />
                                       </a>
                                     )}
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleMessageCandidate(application.id)}
+                                      disabled={openingConversationId === application.id}
+                                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      {openingConversationId === application.id ? (
+                                        <Loader2 size={15} className="animate-spin" />
+                                      ) : (
+                                        <MessageCircle size={15} />
+                                      )}
+                                      {openingConversationId === application.id
+                                        ? 'Opening...'
+                                        : 'Message Candidate'}
+                                    </button>
                                   </div>
 
                                   <div className="flex flex-wrap items-center gap-2">
@@ -1356,6 +1438,21 @@ const Applicants = () => {
                 </p>
 
                 <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => void handleMessageCandidate(selectedApplicant.application.id)}
+                    disabled={openingConversationId === selectedApplicant.application.id}
+                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {openingConversationId === selectedApplicant.application.id ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      <MessageCircle size={15} />
+                    )}
+                    {openingConversationId === selectedApplicant.application.id
+                      ? 'Opening...'
+                      : 'Message Candidate'}
+                  </button>
                   {(selectedApplicant.application.resumeUrl ||
                     selectedApplicant.profile.resumeUrl) && (
                     <a

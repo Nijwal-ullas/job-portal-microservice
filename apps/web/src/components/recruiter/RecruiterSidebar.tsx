@@ -8,7 +8,7 @@ import {
   // Sparkles,
   // FileSearch,
   // BrainCircuit,
-  // MessageSquare,
+  MessageCircle,
   // Bell,
   // Settings,
   // LockKeyhole,
@@ -19,6 +19,11 @@ const mainLinks = [
   { label: 'Create Job', path: '/recruiter/jobs/create', icon: PlusCircle },
   { label: 'My Jobs', path: '/recruiter/jobs', icon: BriefcaseBusiness },
   { label: 'Applicants', path: '/recruiter/applicants', icon: Users },
+  {
+    label: 'Messages',
+    path: '/recruiter/messages',
+    icon: MessageCircle,
+  },
 ];
 
 // const aiFeatures = [
