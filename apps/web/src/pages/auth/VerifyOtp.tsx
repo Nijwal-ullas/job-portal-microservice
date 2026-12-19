@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+
 import { BriefcaseBusiness, ShieldCheck, Mail, ArrowRight, RefreshCw } from 'lucide-react';
+
 import api from '../../services/api';
 
 type OtpPurpose = 'REGISTRATION' | 'PASSWORD_RESET';
@@ -14,6 +16,7 @@ function VerifyOtp() {
   const purpose = (location.state?.purpose || 'REGISTRATION') as OtpPurpose;
 
   const [otp, setOtp] = useState('');
+  const [otpError, setOtpError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -36,15 +39,27 @@ function VerifyOtp() {
     return () => window.clearTimeout(timer);
   }, [seconds]);
 
-  const handleVerify = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleOtpChange = (value: string) => {
+    const numericOtp = value.replace(/\D/g, '').slice(0, 6);
+
+    setOtp(numericOtp);
+    setOtpError('');
+    setError('');
+    setMessage('');
+  };
+
+  const handleVerify = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
     setError('');
     setMessage('');
 
     if (otp.length !== 6) {
-      setError('Please enter the complete 6-digit OTP.');
+      setOtpError('Please enter the complete 6-digit OTP.');
       return;
     }
+
+    setOtpError('');
 
     try {
       setLoading(true);
@@ -75,7 +90,10 @@ function VerifyOtp() {
 
         navigate('/reset-password', {
           replace: true,
-          state: { email, resetToken },
+          state: {
+            email,
+            resetToken,
+          },
         });
       }
     } catch (error: unknown) {
@@ -91,6 +109,7 @@ function VerifyOtp() {
 
   const handleResend = async () => {
     setError('');
+    setOtpError('');
     setMessage('');
 
     try {
@@ -125,6 +144,7 @@ function VerifyOtp() {
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white">
             <BriefcaseBusiness size={22} />
           </div>
+
           <span className="text-xl font-extrabold text-slate-900">
             SkillConnect <span className="text-blue-600">AI</span>
           </span>
@@ -148,39 +168,51 @@ function VerifyOtp() {
           </p>
 
           <div className="mt-3 flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm font-semibold text-slate-700">
-            <Mail size={17} className="text-blue-600" />
+            <Mail size={17} className="shrink-0 text-blue-600" />
             <span className="break-all">{email}</span>
           </div>
 
-          <form onSubmit={handleVerify} className="mt-7 space-y-5">
+          <form onSubmit={handleVerify} noValidate className="mt-7 space-y-5">
+            {/* OTP Input */}
             <div>
               <label className="mb-2 block text-sm font-semibold text-slate-700">
                 Verification code
               </label>
+
               <input
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={6}
                 value={otp}
-                onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={(event) => handleOtpChange(event.target.value)}
                 placeholder="000000"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-center text-2xl font-bold tracking-[0.6em] text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                aria-invalid={!!otpError}
+                className={`w-full rounded-xl border bg-slate-50 px-4 py-4 text-center text-2xl font-bold tracking-[0.6em] text-slate-900 outline-none transition ${
+                  otpError
+                    ? 'border-red-500 ring-2 ring-red-100'
+                    : 'border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-100'
+                }`}
               />
+
+              {otpError && <p className="mt-1.5 text-xs font-medium text-red-600">{otpError}</p>}
             </div>
 
+            {/* API Error */}
             {error && (
               <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
                 {error}
               </div>
             )}
 
+            {/* Success Message */}
             {message && (
               <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
                 {message}
               </div>
             )}
 
+            {/* Verify Button */}
             <button
               type="submit"
               disabled={loading || otp.length !== 6}
@@ -191,16 +223,18 @@ function VerifyOtp() {
             </button>
           </form>
 
+          {/* Resend OTP */}
           <div className="mt-6 text-center">
             <p className="text-sm text-slate-500">Didn't receive the code?</p>
 
             <button
               type="button"
               onClick={handleResend}
-              disabled={seconds > 0 || resending}
+              disabled={seconds > 0 || resending || loading}
               className="mt-2 inline-flex items-center gap-2 text-sm font-bold text-blue-600 hover:text-blue-700 disabled:cursor-not-allowed disabled:text-slate-400"
             >
-              <RefreshCw size={15} />
+              <RefreshCw size={15} className={resending ? 'animate-spin' : ''} />
+
               {resending
                 ? 'Sending...'
                 : seconds > 0

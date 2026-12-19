@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Save, Briefcase } from 'lucide-react';
 
@@ -9,7 +10,23 @@ import {
   type EmploymentType,
   type WorkMode,
 } from '../../services/jobService';
+
 import RecruiterLayout from '../../layouts/RecruiterLayout';
+
+type FieldErrors = Partial<
+  Record<
+    | 'title'
+    | 'description'
+    | 'location'
+    | 'experienceMin'
+    | 'experienceMax'
+    | 'salaryMin'
+    | 'salaryMax'
+    | 'skills'
+    | 'openings',
+    string
+  >
+>;
 
 const EditJob = () => {
   const { id } = useParams<{ id: string }>();
@@ -19,6 +36,7 @@ const EditJob = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -68,8 +86,15 @@ const EditJob = () => {
     };
   }, [id]);
 
+  const inputClass = (hasError?: boolean) =>
+    `w-full rounded-lg border px-4 py-3 outline-none transition ${
+      hasError
+        ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-100'
+        : 'border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+    }`;
+
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
     const { name, value } = e.target;
 
@@ -89,30 +114,103 @@ const EditJob = () => {
         [name]: numericFields.includes(name) ? (value === '' ? undefined : Number(value)) : value,
       };
     });
+
+    setFieldErrors((previous) => {
+      const updated = { ...previous };
+
+      delete updated[name as keyof FieldErrors];
+
+      if (name === 'experienceMin' || name === 'experienceMax') {
+        delete updated.experienceMin;
+        delete updated.experienceMax;
+      }
+
+      if (name === 'salaryMin' || name === 'salaryMax') {
+        delete updated.salaryMin;
+        delete updated.salaryMax;
+      }
+
+      return updated;
+    });
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const validateForm = (currentForm: CreateJobPayload): boolean => {
+    const newErrors: FieldErrors = {};
+
+    if (!currentForm.title.trim()) {
+      newErrors.title = 'Job title is required.';
+    }
+
+    if (!currentForm.description.trim()) {
+      newErrors.description = 'Job description is required.';
+    }
+
+    if (!currentForm.location.trim()) {
+      newErrors.location = 'Location is required.';
+    }
+
+    if (!Number.isFinite(currentForm.experienceMin) || currentForm.experienceMin < 0) {
+      newErrors.experienceMin = 'Enter a valid minimum experience.';
+    }
+
+    if (!Number.isFinite(currentForm.experienceMax) || currentForm.experienceMax < 0) {
+      newErrors.experienceMax = 'Enter a valid maximum experience.';
+    }
+
+    if (currentForm.experienceMin > currentForm.experienceMax) {
+      newErrors.experienceMin = 'Minimum experience cannot exceed maximum experience.';
+      newErrors.experienceMax = 'Maximum experience must be greater than minimum experience.';
+    }
+
+    if (
+      currentForm.salaryMin !== undefined &&
+      (!Number.isFinite(currentForm.salaryMin) || currentForm.salaryMin < 0)
+    ) {
+      newErrors.salaryMin = 'Enter a valid minimum salary.';
+    }
+
+    if (
+      currentForm.salaryMax !== undefined &&
+      (!Number.isFinite(currentForm.salaryMax) || currentForm.salaryMax < 0)
+    ) {
+      newErrors.salaryMax = 'Enter a valid maximum salary.';
+    }
+
+    if (
+      currentForm.salaryMin !== undefined &&
+      currentForm.salaryMax !== undefined &&
+      currentForm.salaryMin > currentForm.salaryMax
+    ) {
+      newErrors.salaryMin = 'Minimum salary cannot exceed maximum salary.';
+      newErrors.salaryMax = 'Maximum salary must be greater than minimum salary.';
+    }
+
+    if (!currentForm.skills.some((skill) => skill.trim())) {
+      newErrors.skills = 'Please enter at least one required skill.';
+    }
+
+    if (!Number.isInteger(currentForm.openings) || currentForm.openings < 1) {
+      newErrors.openings = 'At least one opening is required.';
+    }
+
+    setFieldErrors(newErrors);
+
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!id || !form) return;
 
-    if (form.experienceMin > form.experienceMax) {
-      setError('Minimum experience cannot exceed maximum experience.');
-      return;
-    }
+    setError('');
 
-    if (
-      form.salaryMin !== undefined &&
-      form.salaryMax !== undefined &&
-      form.salaryMin > form.salaryMax
-    ) {
-      setError('Minimum salary cannot exceed maximum salary.');
+    if (!validateForm(form)) {
       return;
     }
 
     try {
       setSaving(true);
-      setError('');
 
       await updateJob(id, {
         ...form,
@@ -130,22 +228,27 @@ const EditJob = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50">
-        <p className="text-gray-500">Loading job details...</p>
-      </div>
+      <RecruiterLayout>
+        <div className="flex min-h-screen items-center justify-center bg-gray-50">
+          <p className="text-gray-500">Loading job details...</p>
+        </div>
+      </RecruiterLayout>
     );
   }
 
   if (!form) {
     return (
-      <div className="min-h-screen bg-gray-50 p-8">
-        <div className="mx-auto max-w-3xl rounded-xl bg-white p-8 text-center shadow">
-          <p className="text-red-600">{error || 'Job not found.'}</p>
-          <Link to="/recruiter/jobs" className="mt-5 inline-block text-blue-600 hover:underline">
-            Back to My Jobs
-          </Link>
+      <RecruiterLayout>
+        <div className="min-h-screen bg-gray-50 p-8">
+          <div className="mx-auto max-w-3xl rounded-xl bg-white p-8 text-center shadow">
+            <p className="text-red-600">{error || 'Job not found.'}</p>
+
+            <Link to="/recruiter/jobs" className="mt-5 inline-block text-blue-600 hover:underline">
+              Back to My Jobs
+            </Link>
+          </div>
         </div>
-      </div>
+      </RecruiterLayout>
     );
   }
 
@@ -170,52 +273,74 @@ const EditJob = () => {
 
                 <div>
                   <h1 className="text-2xl font-bold text-gray-900">Edit Job</h1>
+
                   <p className="mt-1 text-sm text-gray-500">Update your job opportunity details.</p>
                 </div>
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6 p-6 md:p-8">
+            <form onSubmit={handleSubmit} noValidate className="space-y-6 p-6 md:p-8">
               {error && (
-                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                >
                   {error}
                 </div>
               )}
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-gray-700">Job Title</label>
+
                 <input
                   name="title"
                   value={form.title}
                   onChange={handleChange}
-                  required
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className={inputClass(!!fieldErrors.title)}
+                  aria-invalid={!!fieldErrors.title}
+                  placeholder="e.g. Frontend Developer"
                 />
+
+                {fieldErrors.title && (
+                  <p className="mt-1 text-sm text-red-600">{fieldErrors.title}</p>
+                )}
               </div>
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                   Job Description
                 </label>
+
                 <textarea
                   name="description"
                   value={form.description}
                   onChange={handleChange}
-                  required
                   rows={6}
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className={inputClass(!!fieldErrors.description)}
+                  aria-invalid={!!fieldErrors.description}
+                  placeholder="Describe the job responsibilities and requirements..."
                 />
+
+                {fieldErrors.description && (
+                  <p className="mt-1 text-sm text-red-600">{fieldErrors.description}</p>
+                )}
               </div>
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-gray-700">Location</label>
+
                 <input
                   name="location"
                   value={form.location}
                   onChange={handleChange}
-                  required
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500"
+                  className={inputClass(!!fieldErrors.location)}
+                  aria-invalid={!!fieldErrors.location}
+                  placeholder="e.g. Kochi, Kerala"
                 />
+
+                {fieldErrors.location && (
+                  <p className="mt-1 text-sm text-red-600">{fieldErrors.location}</p>
+                )}
               </div>
 
               <div className="grid gap-5 md:grid-cols-2">
@@ -223,11 +348,12 @@ const EditJob = () => {
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
                     Employment Type
                   </label>
+
                   <select
                     name="employmentType"
                     value={form.employmentType}
                     onChange={handleChange}
-                    className="w-full rounded-lg border border-gray-300 px-4 py-3"
+                    className={inputClass()}
                   >
                     {(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP'] as EmploymentType[]).map(
                       (type) => (
@@ -243,11 +369,12 @@ const EditJob = () => {
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
                     Work Mode
                   </label>
+
                   <select
                     name="workMode"
                     value={form.workMode}
                     onChange={handleChange}
-                    className="w-full rounded-lg border border-gray-300 px-4 py-3"
+                    className={inputClass()}
                   >
                     {(['ONSITE', 'REMOTE', 'HYBRID'] as WorkMode[]).map((mode) => (
                       <option key={mode} value={mode}>
@@ -263,30 +390,40 @@ const EditJob = () => {
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
                     Minimum Experience (Years)
                   </label>
+
                   <input
                     type="number"
                     min="0"
                     name="experienceMin"
                     value={form.experienceMin}
                     onChange={handleChange}
-                    required
-                    className="w-full rounded-lg border border-gray-300 px-4 py-3"
+                    className={inputClass(!!fieldErrors.experienceMin)}
+                    aria-invalid={!!fieldErrors.experienceMin}
                   />
+
+                  {fieldErrors.experienceMin && (
+                    <p className="mt-1 text-sm text-red-600">{fieldErrors.experienceMin}</p>
+                  )}
                 </div>
 
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
                     Maximum Experience (Years)
                   </label>
+
                   <input
                     type="number"
                     min="0"
                     name="experienceMax"
                     value={form.experienceMax}
                     onChange={handleChange}
-                    required
-                    className="w-full rounded-lg border border-gray-300 px-4 py-3"
+                    className={inputClass(!!fieldErrors.experienceMax)}
+                    aria-invalid={!!fieldErrors.experienceMax}
                   />
+
+                  {fieldErrors.experienceMax && (
+                    <p className="mt-1 text-sm text-red-600">{fieldErrors.experienceMax}</p>
+                  )}
                 </div>
               </div>
 
@@ -295,28 +432,42 @@ const EditJob = () => {
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
                     Minimum Annual Salary
                   </label>
+
                   <input
                     type="number"
                     min="0"
                     name="salaryMin"
                     value={form.salaryMin ?? ''}
                     onChange={handleChange}
-                    className="w-full rounded-lg border border-gray-300 px-4 py-3"
+                    className={inputClass(!!fieldErrors.salaryMin)}
+                    aria-invalid={!!fieldErrors.salaryMin}
+                    placeholder="Optional"
                   />
+
+                  {fieldErrors.salaryMin && (
+                    <p className="mt-1 text-sm text-red-600">{fieldErrors.salaryMin}</p>
+                  )}
                 </div>
 
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
                     Maximum Annual Salary
                   </label>
+
                   <input
                     type="number"
                     min="0"
                     name="salaryMax"
                     value={form.salaryMax ?? ''}
                     onChange={handleChange}
-                    className="w-full rounded-lg border border-gray-300 px-4 py-3"
+                    className={inputClass(!!fieldErrors.salaryMax)}
+                    aria-invalid={!!fieldErrors.salaryMax}
+                    placeholder="Optional"
                   />
+
+                  {fieldErrors.salaryMax && (
+                    <p className="mt-1 text-sm text-red-600">{fieldErrors.salaryMax}</p>
+                  )}
                 </div>
               </div>
 
@@ -324,9 +475,10 @@ const EditJob = () => {
                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                   Required Skills
                 </label>
+
                 <input
                   value={form.skills.join(', ')}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setForm((previous) =>
                       previous
                         ? {
@@ -334,27 +486,41 @@ const EditJob = () => {
                             skills: e.target.value.split(','),
                           }
                         : previous
-                    )
-                  }
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3"
+                    );
+
+                    setFieldErrors((previous) => ({
+                      ...previous,
+                      skills: undefined,
+                    }));
+                  }}
+                  className={inputClass(!!fieldErrors.skills)}
+                  aria-invalid={!!fieldErrors.skills}
                   placeholder="React, TypeScript, Node.js"
                 />
-                <p className="mt-1 text-xs text-gray-500">Separate skills using commas.</p>
+
+                {fieldErrors.skills && (
+                  <p className="mt-1 text-sm text-red-600">{fieldErrors.skills}</p>
+                )}
               </div>
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                   Number of Openings
                 </label>
+
                 <input
                   type="number"
                   min="1"
                   name="openings"
                   value={form.openings}
                   onChange={handleChange}
-                  required
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3"
+                  className={inputClass(!!fieldErrors.openings)}
+                  aria-invalid={!!fieldErrors.openings}
                 />
+
+                {fieldErrors.openings && (
+                  <p className="mt-1 text-sm text-red-600">{fieldErrors.openings}</p>
+                )}
               </div>
 
               <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-6 sm:flex-row sm:justify-end">

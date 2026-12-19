@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
+
 import {
   Save,
   UserRound,
@@ -25,6 +26,14 @@ import {
 
 import { uploadWorkerResume } from '../../services/resumeService';
 
+type FieldErrors = {
+  professionalTitle?: string;
+  experience?: string;
+  education?: string;
+  location?: string;
+  bio?: string;
+};
+
 const initialForm: WorkerProfilePayload = {
   professionalTitle: '',
   skills: [],
@@ -46,6 +55,7 @@ const WorkerProfilePage = () => {
   const [isNewProfile, setIsNewProfile] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
@@ -102,6 +112,13 @@ const WorkerProfilePage = () => {
       ...previous,
       [name]: name === 'experience' ? Number(value) : value,
     }));
+
+    setErrors((previous) => ({
+      ...previous,
+      [name]: undefined,
+    }));
+
+    setError('');
   };
 
   const handleEdit = () => {
@@ -118,6 +135,7 @@ const WorkerProfilePage = () => {
     });
 
     setSkillsInput((profile.skills ?? []).join(', '));
+    setErrors({});
     setError('');
     setMessage('');
     setIsEditing(true);
@@ -136,8 +154,41 @@ const WorkerProfilePage = () => {
       });
 
       setSkillsInput((profile.skills ?? []).join(', '));
+      setErrors({});
+      setError('');
+      setMessage('');
       setIsEditing(false);
     }
+  };
+
+  const validateForm = (): FieldErrors => {
+    const newErrors: FieldErrors = {};
+
+    if (!form.professionalTitle.trim()) {
+      newErrors.professionalTitle = 'Professional title is required.';
+    } else if (form.professionalTitle.trim().length < 2) {
+      newErrors.professionalTitle = 'Professional title must contain at least 2 characters.';
+    }
+
+    if (!Number.isFinite(form.experience) || form.experience < 0) {
+      newErrors.experience = 'Please enter a valid experience value (0 or more).';
+    }
+
+    if (!form.education.trim()) {
+      newErrors.education = 'Education is required.';
+    }
+
+    if (!form.location.trim()) {
+      newErrors.location = 'Location is required.';
+    }
+
+    if (!form.bio.trim()) {
+      newErrors.bio = 'About Me information is required.';
+    } else if (form.bio.trim().length < 20) {
+      newErrors.bio = 'Please enter at least 20 characters about yourself.';
+    }
+
+    return newErrors;
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -146,28 +197,25 @@ const WorkerProfilePage = () => {
     setError('');
     setMessage('');
 
+    const validationErrors = validateForm();
+
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
+      return;
+    }
+
     const skills = skillsInput
       .split(',')
       .map((skill) => skill.trim())
       .filter(Boolean);
 
-    if (!form.professionalTitle.trim()) {
-      setError('Professional title is required.');
-      return;
-    }
-
-    if (form.experience < 0 || !Number.isFinite(form.experience)) {
-      setError('Please enter a valid experience value.');
-      return;
-    }
-
-    if (!form.education.trim() || !form.location.trim() || !form.bio.trim()) {
-      setError('Please complete all required fields.');
-      return;
-    }
-
     const payload: WorkerProfilePayload = {
       ...form,
+      professionalTitle: form.professionalTitle.trim(),
+      education: form.education.trim(),
+      location: form.location.trim(),
+      bio: form.bio.trim(),
       skills,
     };
 
@@ -178,6 +226,10 @@ const WorkerProfilePage = () => {
         const createdProfile = await createWorkerProfile(payload);
 
         setProfile(createdProfile);
+        setForm({
+          ...payload,
+          resumeUrl: createdProfile.resumeUrl,
+        });
         setIsNewProfile(false);
         setIsEditing(false);
         setMessage('Your profile has been created successfully.');
@@ -185,9 +237,15 @@ const WorkerProfilePage = () => {
         const updatedProfile = await updateWorkerProfile(payload);
 
         setProfile(updatedProfile);
+        setForm({
+          ...payload,
+          resumeUrl: updatedProfile.resumeUrl,
+        });
         setIsEditing(false);
         setMessage('Your profile has been updated successfully.');
       }
+
+      setErrors({});
     } catch (error) {
       console.error('Failed to save worker profile:', error);
 
@@ -243,8 +301,15 @@ const WorkerProfilePage = () => {
     } catch (error) {
       console.error('Resume upload failed:', error);
 
-      const responseMessage = (error as { response?: { data?: { message?: string } } }).response
-        ?.data?.message;
+      const responseMessage = (
+        error as {
+          response?: {
+            data?: {
+              message?: string;
+            };
+          };
+        }
+      ).response?.data?.message;
 
       setError(responseMessage || 'Unable to upload your resume. Please try again.');
     } finally {
@@ -252,6 +317,13 @@ const WorkerProfilePage = () => {
       event.target.value = '';
     }
   };
+
+  const inputClass = (field: keyof FieldErrors) =>
+    `w-full rounded-lg border px-4 py-3 text-sm outline-none transition ${
+      errors[field]
+        ? 'border-red-500 ring-2 ring-red-100'
+        : 'border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+    }`;
 
   if (loading) {
     return (
@@ -270,6 +342,7 @@ const WorkerProfilePage = () => {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">My Profile</h1>
+
           <p className="mt-1 text-sm text-slate-500">
             Manage your professional information and experience.
           </p>
@@ -294,6 +367,7 @@ const WorkerProfilePage = () => {
                     <h2 className="text-xl font-bold text-slate-900">
                       {profile.professionalTitle}
                     </h2>
+
                     <p className="mt-1 flex items-center gap-1 text-sm text-slate-500">
                       <MapPin size={15} />
                       {profile.location}
@@ -314,6 +388,7 @@ const WorkerProfilePage = () => {
               <div className="mt-6 grid gap-4 border-t border-slate-100 pt-6 sm:grid-cols-2">
                 <div className="flex items-start gap-3">
                   <BriefcaseBusiness size={20} className="mt-1 text-blue-600" />
+
                   <div>
                     <p className="text-xs text-slate-500">Experience</p>
                     <p className="mt-1 font-medium text-slate-800">{profile.experience} years</p>
@@ -322,6 +397,7 @@ const WorkerProfilePage = () => {
 
                 <div className="flex items-start gap-3">
                   <GraduationCap size={21} className="mt-1 text-blue-600" />
+
                   <div>
                     <p className="text-xs text-slate-500">Education</p>
                     <p className="mt-1 font-medium text-slate-800">{profile.education}</p>
@@ -365,6 +441,7 @@ const WorkerProfilePage = () => {
         {showForm && (
           <form
             onSubmit={handleSubmit}
+            noValidate
             className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-5">
@@ -377,6 +454,7 @@ const WorkerProfilePage = () => {
                   <h2 className="font-semibold text-slate-900">
                     {isNewProfile ? 'Create Your Profile' : 'Edit Your Profile'}
                   </h2>
+
                   <p className="text-sm text-slate-500">
                     Add information recruiters can use to understand your experience.
                   </p>
@@ -395,36 +473,50 @@ const WorkerProfilePage = () => {
               )}
             </div>
 
+            {/* Professional Title */}
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">
                 Professional Title *
               </label>
+
               <input
                 name="professionalTitle"
                 value={form.professionalTitle}
                 onChange={handleChange}
                 placeholder="Example: Full Stack Developer"
-                className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
-                required
+                className={inputClass('professionalTitle')}
               />
+
+              {errors.professionalTitle && (
+                <p className="mt-1.5 text-xs font-medium text-red-600">
+                  {errors.professionalTitle}
+                </p>
+              )}
             </div>
 
+            {/* Skills */}
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">Skills</label>
+
               <input
                 value={skillsInput}
-                onChange={(event) => setSkillsInput(event.target.value)}
+                onChange={(event) => {
+                  setSkillsInput(event.target.value);
+                }}
                 placeholder="JavaScript, React, Node.js, MongoDB"
-                className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
+                className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               />
+
               <p className="mt-1 text-xs text-slate-400">Separate each skill with a comma.</p>
             </div>
 
+            {/* Experience and Location */}
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Experience (years) *
                 </label>
+
                 <input
                   type="number"
                   name="experience"
@@ -432,49 +524,67 @@ const WorkerProfilePage = () => {
                   step="0.5"
                   value={form.experience}
                   onChange={handleChange}
-                  className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
-                  required
+                  className={inputClass('experience')}
                 />
+
+                {errors.experience && (
+                  <p className="mt-1.5 text-xs font-medium text-red-600">{errors.experience}</p>
+                )}
               </div>
 
               <div>
                 <label className="mb-2 block text-sm font-medium text-slate-700">Location *</label>
+
                 <input
                   name="location"
                   value={form.location}
                   onChange={handleChange}
                   placeholder="Example: Kannur, Kerala"
-                  className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
-                  required
+                  className={inputClass('location')}
                 />
+
+                {errors.location && (
+                  <p className="mt-1.5 text-xs font-medium text-red-600">{errors.location}</p>
+                )}
               </div>
             </div>
 
+            {/* Education */}
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">Education *</label>
+
               <input
                 name="education"
                 value={form.education}
                 onChange={handleChange}
                 placeholder="Example: Diploma in Engineering"
-                className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
-                required
+                className={inputClass('education')}
               />
+
+              {errors.education && (
+                <p className="mt-1.5 text-xs font-medium text-red-600">{errors.education}</p>
+              )}
             </div>
 
+            {/* About Me */}
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">About Me *</label>
+
               <textarea
                 name="bio"
                 value={form.bio}
                 onChange={handleChange}
                 rows={5}
                 placeholder="Tell recruiters about your background, skills and career goals..."
-                className="w-full resize-y rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
-                required
+                className={`${inputClass('bio')} resize-y`}
               />
+
+              {errors.bio && (
+                <p className="mt-1.5 text-xs font-medium text-red-600">{errors.bio}</p>
+              )}
             </div>
 
+            {/* Form Actions */}
             <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">
               {!isNewProfile && (
                 <button
@@ -505,6 +615,7 @@ const WorkerProfilePage = () => {
           </form>
         )}
 
+        {/* Resume Section */}
         {profile && (
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center gap-3">
@@ -514,6 +625,7 @@ const WorkerProfilePage = () => {
 
               <div>
                 <h3 className="font-semibold text-slate-900">Resume</h3>
+
                 <p className="text-sm text-slate-500">
                   Upload your resume so recruiters can review your experience.
                 </p>

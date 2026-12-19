@@ -40,8 +40,8 @@ export class ChangeApplicationStatus {
       throw new Error('You are not authorized to update applicants for this job');
     }
 
-    if (job.status !== 'PUBLISHED') {
-      throw new Error('Applications cannot be updated for a closed or unpublished job');
+    if (job.isArchived) {
+      throw new Error('Cannot update applications for an archived job');
     }
 
     if (input.status === 'SELECTED' && application.status !== 'SELECTED') {

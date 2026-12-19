@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import type { ChangeEvent, FormEvent, ReactNode } from 'react';
+
 import {
   Building2,
   User,
@@ -29,6 +31,10 @@ import type {
   RecruiterProfilePayload,
 } from '../../services/profileService';
 
+import { useAuth } from '../../hooks/useAuth';
+
+type FieldErrors = Partial<Record<keyof RecruiterProfilePayload, string>>;
+
 const initialForm: RecruiterProfilePayload = {
   companyName: '',
   recruiterName: '',
@@ -41,18 +47,30 @@ const initialForm: RecruiterProfilePayload = {
 };
 
 function RecruiterProfile() {
+  const { user } = useAuth();
+
   const [profile, setProfile] = useState<RecruiterProfileType | null>(null);
+
   const [form, setForm] = useState<RecruiterProfilePayload>(initialForm);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
+
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
   useEffect(() => {
+    let cancelled = false;
+
     const fetchProfile = async () => {
       try {
         const data = await getMyRecruiterProfile();
+
+        if (cancelled) return;
+
         setProfile(data);
 
         setForm({
@@ -66,36 +84,126 @@ function RecruiterProfile() {
           location: data.location,
         });
       } catch {
+        if (cancelled) return;
+
         setProfile(null);
+
+        setForm({
+          ...initialForm,
+          recruiterName: user?.name || '',
+          companyEmail: user?.email || '',
+        });
+
         setEditing(true);
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     void fetchProfile();
-  }, []);
 
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const inputClass = (hasError?: boolean) =>
+    `w-full rounded-xl border bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:ring-2 disabled:bg-slate-50 disabled:text-slate-500 ${
+      hasError
+        ? 'border-red-500 focus:border-red-500 focus:ring-red-100'
+        : 'border-slate-200 focus:border-blue-500 focus:ring-blue-100'
+    }`;
+
+  const labelClass = 'mb-2 block text-sm font-semibold text-slate-700';
+
+  const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = event.target;
 
     setForm((previous) => ({
       ...previous,
       [name]: value,
     }));
+
+    setFieldErrors((previous) => ({
+      ...previous,
+      [name]: undefined,
+    }));
   };
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const validateForm = (): boolean => {
+    const newErrors: FieldErrors = {};
+
+    if (!form.companyName.trim()) {
+      newErrors.companyName = 'Company name is required.';
+    }
+
+    if (!form.recruiterName.trim()) {
+      newErrors.recruiterName = 'Recruiter name is required.';
+    }
+
+    if (!form.companyEmail.trim()) {
+      newErrors.companyEmail = 'Company email is required.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.companyEmail.trim())) {
+      newErrors.companyEmail = 'Please enter a valid email address.';
+    }
+
+    if (!form.phone.trim()) {
+      newErrors.phone = 'Phone number is required.';
+    } else if (!/^\+?[0-9\s()-]{7,20}$/.test(form.phone.trim())) {
+      newErrors.phone = 'Please enter a valid phone number.';
+    }
+
+    if (
+      form.website?.trim() &&
+      !/^(https?:\/\/)?([\w-]+\.)+[\w-]{2,}(\/.*)?$/i.test(form.website?.trim())
+    ) {
+      newErrors.website = 'Please enter a valid website URL.';
+    }
+
+    if (!form.industry.trim()) {
+      newErrors.industry = 'Industry is required.';
+    }
+
+    if (!form.location.trim()) {
+      newErrors.location = 'Company location is required.';
+    }
+
+    if (!form.description.trim()) {
+      newErrors.description = 'Company description is required.';
+    } else if (form.description.trim().length < 20) {
+      newErrors.description = 'Company description must contain at least 20 characters.';
+    }
+
+    setFieldErrors(newErrors);
+
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    setSaving(true);
     setError('');
     setSuccess('');
+
+    if (!validateForm()) {
+      return;
+    }
+
+    setSaving(true);
 
     try {
       const payload: RecruiterProfilePayload = {
         ...form,
+        companyName: form.companyName.trim(),
+        recruiterName: form.recruiterName.trim(),
+        companyEmail: form.companyEmail.trim(),
+        phone: form.phone.trim(),
         website: form.website?.trim() || undefined,
+        industry: form.industry.trim(),
+        description: form.description.trim(),
+        location: form.location.trim(),
       };
 
       const updatedProfile = profile
@@ -103,7 +211,21 @@ function RecruiterProfile() {
         : await createRecruiterProfile(payload);
 
       setProfile(updatedProfile);
+
+      setForm({
+        companyName: updatedProfile.companyName,
+        recruiterName: updatedProfile.recruiterName,
+        companyEmail: updatedProfile.companyEmail,
+        phone: updatedProfile.phone,
+        website: updatedProfile.website || '',
+        industry: updatedProfile.industry,
+        description: updatedProfile.description,
+        location: updatedProfile.location,
+      });
+
+      setFieldErrors({});
       setEditing(false);
+
       setSuccess(
         profile
           ? 'Recruiter profile updated successfully.'
@@ -151,38 +273,43 @@ function RecruiterProfile() {
     },
   };
 
-  const inputClass =
-    'w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-500';
-
-  const labelClass = 'mb-2 block text-sm font-semibold text-slate-700';
-
   const renderInput = (
     label: string,
     name: keyof RecruiterProfilePayload,
-    icon: React.ElementType,
+    Icon: typeof Building2,
     placeholder: string,
     required = true
-  ) => {
-    const Icon = icon;
+  ): ReactNode => {
+    const hasError = !!fieldErrors[name];
 
     return (
       <div>
         <label htmlFor={name} className={labelClass}>
           {label}
+          {required && <span className="ml-1 text-red-500">*</span>}
         </label>
+
         <div className="relative">
           <Icon size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+
           <input
             id={name}
             name={name}
             value={form[name] || ''}
             onChange={handleChange}
             placeholder={placeholder}
-            required={required}
             disabled={!editing}
-            className={`${inputClass} pl-11`}
+            className={`${inputClass(hasError)} pl-11`}
+            aria-invalid={hasError}
+            aria-describedby={hasError ? `${name}-error` : undefined}
           />
         </div>
+
+        {fieldErrors[name] && (
+          <p id={`${name}-error`} className="mt-1.5 text-sm text-red-600">
+            {fieldErrors[name]}
+          </p>
+        )}
       </div>
     );
   };
@@ -198,6 +325,7 @@ function RecruiterProfile() {
   }
 
   const status = profile ? statusConfig[profile.approvalStatus] : null;
+
   const StatusIcon = status?.icon;
 
   return (
@@ -206,6 +334,7 @@ function RecruiterProfile() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Recruiter Profile</h1>
+
             <p className="mt-1 text-sm text-slate-500">
               Manage your company and recruiter information.
             </p>
@@ -218,6 +347,7 @@ function RecruiterProfile() {
                 setEditing(true);
                 setSuccess('');
                 setError('');
+                setFieldErrors({});
               }}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
             >
@@ -230,6 +360,7 @@ function RecruiterProfile() {
         {status && StatusIcon && (
           <div className={`flex items-start gap-3 rounded-2xl border p-4 ${status.className}`}>
             <StatusIcon size={22} className="mt-0.5 shrink-0" />
+
             <div>
               <p className="font-bold">{status.label}</p>
               <p className="mt-1 text-sm">{status.description}</p>
@@ -240,6 +371,7 @@ function RecruiterProfile() {
         {!profile && (
           <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5">
             <h2 className="font-bold text-blue-900">Complete your recruiter profile</h2>
+
             <p className="mt-1 text-sm text-blue-700">
               Add your company details to establish your recruiter identity. Your profile will be
               submitted for admin approval.
@@ -248,19 +380,26 @@ function RecruiterProfile() {
         )}
 
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          >
             {error}
           </div>
         )}
 
         {success && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+          <div
+            role="status"
+            className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700"
+          >
             {success}
           </div>
         )}
 
         <form
           onSubmit={handleSubmit}
+          noValidate
           className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
         >
           <div className="border-b border-slate-100 p-6">
@@ -268,42 +407,57 @@ function RecruiterProfile() {
               <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
                 <Building2 size={22} />
               </div>
+
               <div>
                 <h2 className="font-bold text-slate-900">Company Information</h2>
+
                 <p className="text-sm text-slate-500">Basic details about your organization.</p>
               </div>
             </div>
 
             <div className="mt-6 grid gap-5 md:grid-cols-2">
               {renderInput('Company Name', 'companyName', Building2, 'Enter company name')}
+
               {renderInput(
                 'Industry',
                 'industry',
                 BriefcaseBusiness,
                 'e.g. Information Technology'
               )}
+
               {renderInput('Company Website', 'website', Globe, 'https://example.com', false)}
+
               {renderInput('Company Location', 'location', MapPin, 'City, State, Country')}
             </div>
 
             <div className="mt-5">
               <label htmlFor="description" className={labelClass}>
                 Company Description
+                <span className="ml-1 text-red-500">*</span>
               </label>
+
               <div className="relative">
                 <FileText size={18} className="absolute left-4 top-4 text-slate-400" />
+
                 <textarea
                   id="description"
                   name="description"
                   value={form.description}
                   onChange={handleChange}
                   disabled={!editing}
-                  required
                   rows={5}
                   placeholder="Describe your company, its mission and what it does..."
-                  className={`${inputClass} resize-y pl-11`}
+                  className={`${inputClass(!!fieldErrors.description)} resize-y pl-11`}
+                  aria-invalid={!!fieldErrors.description}
+                  aria-describedby={fieldErrors.description ? 'description-error' : undefined}
                 />
               </div>
+
+              {fieldErrors.description && (
+                <p id="description-error" className="mt-1.5 text-sm text-red-600">
+                  {fieldErrors.description}
+                </p>
+              )}
             </div>
           </div>
 
@@ -312,15 +466,19 @@ function RecruiterProfile() {
               <div className="rounded-xl bg-indigo-50 p-3 text-indigo-600">
                 <User size={22} />
               </div>
+
               <div>
                 <h2 className="font-bold text-slate-900">Recruiter Information</h2>
+
                 <p className="text-sm text-slate-500">Contact details for your recruitment team.</p>
               </div>
             </div>
 
             <div className="mt-6 grid gap-5 md:grid-cols-2">
               {renderInput('Recruiter Name', 'recruiterName', User, 'Enter your full name')}
+
               {renderInput('Company Email', 'companyEmail', Mail, 'recruiter@company.com')}
+
               {renderInput('Phone Number', 'phone', Phone, 'Enter phone number')}
             </div>
           </div>
@@ -341,9 +499,11 @@ function RecruiterProfile() {
                       description: profile.description,
                       location: profile.location,
                     });
+
                     setEditing(false);
                     setError('');
                     setSuccess('');
+                    setFieldErrors({});
                   }}
                   className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-100"
                 >
@@ -357,6 +517,7 @@ function RecruiterProfile() {
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {saving ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />}
+
                 {saving ? 'Saving...' : profile ? 'Save Changes' : 'Create Recruiter Profile'}
               </button>
             </div>

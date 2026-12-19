@@ -12,6 +12,7 @@ import {
   Loader2,
   AlertTriangle,
   MessageCircle,
+  ChevronDown,
 } from 'lucide-react';
 
 import WorkerLayout from '../../layouts/WorkerLayout';
@@ -43,6 +44,7 @@ const MyApplications = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
   const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null);
   const [openingConversationId, setOpeningConversationId] = useState<string | null>(null);
@@ -349,69 +351,32 @@ const MyApplications = () => {
               filteredApplications.map((application) => {
                 const job = jobsById[application.jobId];
                 const recruiter = recruitersById[application.recruiterId];
-
                 const interview = interviewStatuses[application.id];
 
                 const interviewDetails = getInterviewStatusDetails(interview?.status);
 
                 return (
-                  <div
+                  <details
                     key={application.id}
-                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md"
+                    className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md"
                   >
-                    <div className="flex flex-col justify-between gap-4 sm:flex-row">
-                      <div className="space-y-3">
-                        <div>
-                          <h2 className="font-semibold text-slate-900">
-                            {job?.title || 'Job details unavailable'}
-                          </h2>
+                    <summary className="flex cursor-pointer list-none flex-col justify-between gap-3 p-5 sm:flex-row sm:items-center [&::-webkit-details-marker]:hidden">
+                      <div className="min-w-0">
+                        <h2 className="font-semibold text-slate-900">
+                          {job?.title || 'Job details unavailable'}
+                        </h2>
 
-                          <p className="mt-1 text-sm font-medium text-blue-600">
-                            {recruiter?.companyName || 'Company information unavailable'}
-                          </p>
+                        <p className="mt-1 text-sm font-medium text-blue-600">
+                          {recruiter?.companyName || 'Company information unavailable'}
+                        </p>
 
-                          <p className="mt-1 flex items-center gap-1 text-sm text-slate-500">
-                            <MapPin size={14} />
-                            {job?.location || 'Location unavailable'}
-                          </p>
-
-                          {job && (
-                            <p className="mt-1 text-xs text-slate-500">
-                              {job.employmentType.replaceAll('_', ' ')}
-                              {' · '}
-                              {job.workMode}
-                            </p>
-                          )}
-
-                          <p className="mt-1 text-xs text-slate-400">
-                            Application ID: {application.id}
-                          </p>
-                        </div>
-
-                        <div className="flex flex-wrap gap-4 text-sm text-slate-500">
-                          <span className="flex items-center gap-1">
-                            <Briefcase size={15} />
-                            Job application
-                          </span>
-
-                          <span className="flex items-center gap-1">
-                            <Clock size={15} />
-                            {getStatusLabel(application.status)}
-                          </span>
-                        </div>
-
-                        <a
-                          href={application.resumeUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline"
-                        >
-                          View submitted resume
-                          <ExternalLink size={14} />
-                        </a>
+                        <p className="mt-1 flex items-center gap-1 text-sm text-slate-500">
+                          <MapPin size={14} />
+                          {job?.location || 'Location unavailable'}
+                        </p>
                       </div>
 
-                      <div className="flex flex-col items-start gap-3 sm:items-end">
+                      <div className="flex items-center gap-3">
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(
                             application.status
@@ -420,24 +385,72 @@ const MyApplications = () => {
                           {getStatusLabel(application.status)}
                         </span>
 
-                        <button
-                          type="button"
-                          onClick={() => handleMessageRecruiter(application.id)}
-                          disabled={openingConversationId === application.id}
-                          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {openingConversationId === application.id ? (
-                            <Loader2 size={16} className="animate-spin" />
-                          ) : (
-                            <MessageCircle size={16} />
-                          )}
-                          {openingConversationId === application.id
-                            ? 'Opening...'
-                            : 'Message Recruiter'}
-                        </button>
+                        <span className="flex items-center gap-1 text-sm font-medium text-blue-600">
+                          View details
+                          <ChevronDown
+                            size={16}
+                            className="transition-transform group-open:rotate-180"
+                          />
+                        </span>
+                      </div>
+                    </summary>
 
-                        {application.status !== 'WITHDRAWN' &&
-                          application.status !== 'SELECTED' && (
+                    <div className="border-t border-slate-100 p-5">
+                      <div className="flex flex-col justify-between gap-4 sm:flex-row">
+                        <div className="space-y-3">
+                          {job && (
+                            <p className="text-xs text-slate-500">
+                              {job.employmentType.replaceAll('_', ' ')}
+                              {' · '}
+                              {job.workMode}
+                            </p>
+                          )}
+
+                          <p className="text-xs text-slate-400">Application ID: {application.id}</p>
+
+                          <div className="flex flex-wrap gap-4 text-sm text-slate-500">
+                            <span className="flex items-center gap-1">
+                              <Briefcase size={15} />
+                              Job application
+                            </span>
+
+                            <span className="flex items-center gap-1">
+                              <Clock size={15} />
+                              {getStatusLabel(application.status)}
+                            </span>
+                          </div>
+
+                          <a
+                            href={application.resumeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline"
+                          >
+                            View submitted resume
+                            <ExternalLink size={14} />
+                          </a>
+                        </div>
+
+                        <div className="flex flex-col items-start gap-3 sm:items-end">
+                          <button
+                            type="button"
+                            onClick={() => handleMessageRecruiter(application.id)}
+                            disabled={openingConversationId === application.id}
+                            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {openingConversationId === application.id ? (
+                              <Loader2 size={16} className="animate-spin" />
+                            ) : (
+                              <MessageCircle size={16} />
+                            )}
+
+                            {openingConversationId === application.id
+                              ? 'Opening...'
+                              : 'Message Recruiter'}
+                          </button>
+
+                          {/* Available for selected and rejected applications too */}
+                          {application.status !== 'WITHDRAWN' && (
                             <button
                               type="button"
                               onClick={() => setConfirmWithdrawId(application.id)}
@@ -449,97 +462,99 @@ const MyApplications = () => {
                             </button>
                           )}
 
-                        {['PENDING', 'SHORTLISTED', 'INTERVIEW'].includes(application.status) &&
-                          interview?.status !== 'SUBMITTED' &&
-                          interview?.status !== 'EVALUATED' && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                navigate(`/worker/interview/${application.id}/instructions`)
-                              }
-                              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
-                            >
-                              <Video size={16} />
-                              {interview?.status === 'IN_PROGRESS'
-                                ? 'Resume Interview'
-                                : 'Start Interview'}
-                            </button>
-                          )}
-                      </div>
-                    </div>
+                          {['PENDING', 'SHORTLISTED', 'INTERVIEW'].includes(application.status) &&
+                            interview?.status !== 'SUBMITTED' &&
+                            interview?.status !== 'EVALUATED' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigate(`/worker/interview/${application.id}/instructions`)
+                                }
+                                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                              >
+                                <Video size={16} />
 
-                    <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                      <div className="flex items-start gap-3">
-                        <div className="rounded-lg bg-white p-2 text-blue-600 shadow-sm">
-                          <ClipboardCheck size={20} />
+                                {interview?.status === 'IN_PROGRESS'
+                                  ? 'Resume Interview'
+                                  : 'Start Interview'}
+                              </button>
+                            )}
                         </div>
+                      </div>
 
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h3 className="text-sm font-semibold text-slate-800">
-                              AI Interview Status
-                            </h3>
-
-                            <span
-                              className={`rounded-full border px-3 py-1 text-xs font-semibold ${interviewDetails.style}`}
-                            >
-                              {interviewDetails.label}
-                            </span>
+                      <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="rounded-lg bg-white p-2 text-blue-600 shadow-sm">
+                            <ClipboardCheck size={20} />
                           </div>
 
-                          <p className="mt-1 text-xs text-slate-500">
-                            {interviewDetails.description}
-                          </p>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <h3 className="text-sm font-semibold text-slate-800">
+                                AI Interview Status
+                              </h3>
 
-                          {interview?.status === 'EVALUATED' && (
-                            <div className="mt-3 rounded-lg border border-green-200 bg-white p-3">
-                              <p className="text-xs font-medium text-slate-500">
-                                AI Interview Score
-                              </p>
-
-                              {typeof interview.totalScore === 'number' ? (
-                                <p className="mt-1 text-2xl font-bold text-green-700">
-                                  {interview.totalScore}
-                                  <span className="ml-1 text-sm font-medium text-slate-400">
-                                    / 100
-                                  </span>
-                                </p>
-                              ) : (
-                                <p className="mt-1 text-sm text-slate-500">
-                                  Evaluation completed. Score unavailable.
-                                </p>
-                              )}
-
-                              {interview.evaluatedAt && (
-                                <p className="mt-1 text-xs text-slate-400">
-                                  Evaluated on{' '}
-                                  {new Date(interview.evaluatedAt).toLocaleDateString()}
-                                </p>
-                              )}
+                              <span
+                                className={`rounded-full border px-3 py-1 text-xs font-semibold ${interviewDetails.style}`}
+                              >
+                                {interviewDetails.label}
+                              </span>
                             </div>
-                          )}
 
-                          {interview?.status === 'SUBMITTED' && interview.submittedAt && (
-                            <p className="mt-2 text-xs text-slate-400">
-                              Submitted on {new Date(interview.submittedAt).toLocaleDateString()}
+                            <p className="mt-1 text-xs text-slate-500">
+                              {interviewDetails.description}
                             </p>
-                          )}
+
+                            {interview?.status === 'EVALUATED' && (
+                              <div className="mt-3 rounded-lg border border-green-200 bg-white p-3">
+                                <p className="text-xs font-medium text-slate-500">
+                                  AI Interview Score
+                                </p>
+
+                                {typeof interview.totalScore === 'number' ? (
+                                  <p className="mt-1 text-2xl font-bold text-green-700">
+                                    {interview.totalScore}
+                                    <span className="ml-1 text-sm font-medium text-slate-400">
+                                      / 100
+                                    </span>
+                                  </p>
+                                ) : (
+                                  <p className="mt-1 text-sm text-slate-500">
+                                    Evaluation completed. Score unavailable.
+                                  </p>
+                                )}
+
+                                {interview.evaluatedAt && (
+                                  <p className="mt-1 text-xs text-slate-400">
+                                    Evaluated on{' '}
+                                    {new Date(interview.evaluatedAt).toLocaleDateString()}
+                                  </p>
+                                )}
+                              </div>
+                            )}
+
+                            {interview?.status === 'SUBMITTED' && interview.submittedAt && (
+                              <p className="mt-2 text-xs text-slate-400">
+                                Submitted on {new Date(interview.submittedAt).toLocaleDateString()}
+                              </p>
+                            )}
+                          </div>
                         </div>
                       </div>
+
+                      {application.coverLetter && (
+                        <div className="mt-4 border-t border-slate-100 pt-4">
+                          <p className="text-xs font-semibold uppercase text-slate-500">
+                            Your cover letter
+                          </p>
+
+                          <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">
+                            {application.coverLetter}
+                          </p>
+                        </div>
+                      )}
                     </div>
-
-                    {application.coverLetter && (
-                      <div className="mt-4 border-t border-slate-100 pt-4">
-                        <p className="text-xs font-semibold uppercase text-slate-500">
-                          Your cover letter
-                        </p>
-
-                        <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">
-                          {application.coverLetter}
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                  </details>
                 );
               })
             )}

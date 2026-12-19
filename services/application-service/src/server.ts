@@ -13,7 +13,6 @@ import { ChangeApplicationStatus } from './application/use-cases/ChangeApplicati
 import { WithdrawApplication } from './application/use-cases/WithdrawApplication.js';
 import { GetApplicationById } from './application/use-cases/GetApplicationById.js';
 import { GetAllApplicationsForAdmin } from './application/use-cases/GetAllApplicationsForAdmin.js';
-import { CloseJobApplications } from './application/use-cases/CloseJobApplications.js';
 
 import { ApplicationController } from './presentation/controllers/ApplicationController.js';
 import { authenticate } from './presentation/middlewares/authMiddleware.js';
@@ -52,56 +51,6 @@ const applicationController = new ApplicationController(
   getApplicationById,
   getAllApplicationsForAdmin
 );
-
-const closeJobApplications = new CloseJobApplications(applicationRepository);
-
-app.post('/internal/jobs/:jobId/close-applications', async (req, res) => {
-  try {
-    const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
-    const providedSecret = req.headers['x-internal-service-secret'];
-
-    if (!internalSecret || providedSecret !== internalSecret) {
-      res.status(403).json({
-        success: false,
-        message: 'Internal service authorization failed',
-      });
-      return;
-    }
-
-    const jobId = req.params.jobId;
-    const { recruiterId } = req.body as {
-      recruiterId?: string;
-    };
-
-    if (typeof jobId !== 'string' || !recruiterId?.trim()) {
-      res.status(400).json({
-        success: false,
-        message: 'Job ID and recruiter ID are required',
-      });
-      return;
-    }
-
-    const rejectedCount = await closeJobApplications.execute({
-      jobId,
-      recruiterId,
-    });
-
-    res.status(200).json({
-      success: true,
-      message: 'Job applications processed successfully',
-      data: {
-        rejectedCount,
-      },
-    });
-  } catch (error) {
-    console.error('Close job applications error:', error);
-
-    res.status(500).json({
-      success: false,
-      message: error instanceof Error ? error.message : 'Unable to process job applications',
-    });
-  }
-});
 
 app.post('/internal/applications/:applicationId/interview-access', async (req, res) => {
   try {

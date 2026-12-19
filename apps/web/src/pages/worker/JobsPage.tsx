@@ -61,7 +61,6 @@ const employmentTypeOptions = [
   { value: 'PART_TIME', label: 'Part Time' },
   { value: 'CONTRACT', label: 'Contract' },
   { value: 'INTERNSHIP', label: 'Internship' },
-  { value: 'FREELANCE', label: 'Freelance' },
 ];
 
 const workModeOptions = [

@@ -1,13 +1,13 @@
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../../services/api';
 import axios from 'axios';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
+
 import {
   BriefcaseBusiness,
   UserRound,
   Building2,
   Mail,
-  Phone,
   LockKeyhole,
   Eye,
   EyeOff,
@@ -18,19 +18,89 @@ import {
 
 type UserRole = 'WORKER' | 'RECRUITER';
 
+type FieldErrors = {
+  name?: string;
+  email?: string;
+  password?: string;
+  confirmPassword?: string;
+  terms?: string;
+};
+
 function Register() {
   const [role, setRole] = useState<UserRole>('WORKER');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
 
-  const [error, setError] = useState('');
+  const inputClass = (field: keyof FieldErrors) =>
+    `w-full bg-transparent py-3 text-sm outline-none ${errors[field] ? 'text-red-600' : ''}`;
 
-  const [loading, setLoading] = useState(false);
+  const wrapperClass = (field: keyof FieldErrors) =>
+    `flex items-center gap-3 rounded-xl border bg-white px-4 transition ${
+      errors[field]
+        ? 'border-red-500 ring-2 ring-red-100'
+        : 'border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100'
+    }`;
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const clearFieldError = (field: keyof FieldErrors) => {
+    setErrors((previous) => ({
+      ...previous,
+      [field]: undefined,
+    }));
+    setError('');
+  };
+
+  const validateForm = (
+    name: string,
+    email: string,
+    password: string,
+    confirmPassword: string,
+    termsAccepted: boolean
+  ) => {
+    const newErrors: FieldErrors = {};
+
+    if (!name) {
+      newErrors.name = 'Full name is required';
+    } else if (name.length < 2) {
+      newErrors.name = 'Name must contain at least 2 characters';
+    } else if (name.length > 100) {
+      newErrors.name = 'Name cannot exceed 100 characters';
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!email) {
+      newErrors.email = 'Email address is required';
+    } else if (!emailRegex.test(email)) {
+      newErrors.email = 'Please enter a valid email address';
+    }
+
+    if (!password) {
+      newErrors.password = 'Password is required';
+    } else if (password.length < 8) {
+      newErrors.password = 'Password must contain at least 8 characters';
+    }
+
+    if (!confirmPassword) {
+      newErrors.confirmPassword = 'Please confirm your password';
+    } else if (password !== confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match';
+    }
+
+    if (!termsAccepted) {
+      newErrors.terms = 'Please accept the Terms of Service and Privacy Policy';
+    }
+
+    return newErrors;
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
     setError('');
 
     const formData = new FormData(event.currentTarget);
@@ -39,14 +109,13 @@ function Register() {
     const email = (formData.get('email') as string).trim().toLowerCase();
     const password = formData.get('password') as string;
     const confirmPassword = formData.get('confirmPassword') as string;
+    const termsAccepted = formData.get('terms') === 'on';
 
-    if (password !== confirmPassword) {
-      setError('Passwords do not match');
-      return;
-    }
+    const validationErrors = validateForm(name, email, password, confirmPassword, termsAccepted);
 
-    if (password.length < 8) {
-      setError('Password must contain at least 8 characters');
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
       return;
     }
 
@@ -126,6 +195,7 @@ function Register() {
               </div>
             ))}
           </div>
+
           <Link
             to="/"
             className="mt-10 inline-flex items-center gap-2 rounded-xl border border-blue-400/40 bg-blue-500/10 px-6 py-3 text-sm font-semibold text-white transition hover:border-blue-400 hover:bg-blue-600"
@@ -163,7 +233,7 @@ function Register() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
               <label className="mb-3 block text-sm font-semibold text-slate-700">
                 I want to join as
@@ -215,8 +285,8 @@ function Register() {
             <div>
               <label className="mb-2 block text-sm font-semibold text-slate-700">Full Name</label>
 
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
-                <UserRound size={18} className="text-slate-400" />
+              <div className={wrapperClass('name')}>
+                <UserRound size={18} className={errors.name ? 'text-red-500' : 'text-slate-400'} />
 
                 <input
                   type="text"
@@ -225,9 +295,14 @@ function Register() {
                   minLength={2}
                   maxLength={100}
                   placeholder="Enter your full name"
-                  className="w-full bg-transparent py-3 text-sm outline-none"
+                  className={inputClass('name')}
+                  onChange={() => clearFieldError('name')}
                 />
               </div>
+
+              {errors.name && (
+                <p className="mt-1.5 text-xs font-medium text-red-600">{errors.name}</p>
+              )}
             </div>
 
             <div>
@@ -235,43 +310,32 @@ function Register() {
                 Email Address
               </label>
 
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
-                <Mail size={18} className="text-slate-400" />
+              <div className={wrapperClass('email')}>
+                <Mail size={18} className={errors.email ? 'text-red-500' : 'text-slate-400'} />
 
                 <input
                   type="email"
                   name="email"
                   required
                   placeholder="you@example.com"
-                  className="w-full bg-transparent py-3 text-sm outline-none"
+                  className={inputClass('email')}
+                  onChange={() => clearFieldError('email')}
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-700">
-                Phone Number
-              </label>
-
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
-                <Phone size={18} className="text-slate-400" />
-
-                <input
-                  type="tel"
-                  name="phone"
-                  required
-                  maxLength={15}
-                  placeholder="Enter your phone number"
-                  className="w-full bg-transparent py-3 text-sm outline-none"
-                />
-              </div>
+              {errors.email && (
+                <p className="mt-1.5 text-xs font-medium text-red-600">{errors.email}</p>
+              )}
             </div>
 
             <div>
               <label className="mb-2 block text-sm font-semibold text-slate-700">Password</label>
 
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
-                <LockKeyhole size={18} className="text-slate-400" />
+              <div className={wrapperClass('password')}>
+                <LockKeyhole
+                  size={18}
+                  className={errors.password ? 'text-red-500' : 'text-slate-400'}
+                />
 
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -279,7 +343,14 @@ function Register() {
                   required
                   minLength={8}
                   placeholder="Create a password"
-                  className="w-full bg-transparent py-3 text-sm outline-none"
+                  className={inputClass('password')}
+                  onChange={() => {
+                    clearFieldError('password');
+                    setErrors((previous) => ({
+                      ...previous,
+                      confirmPassword: undefined,
+                    }));
+                  }}
                 />
 
                 <button
@@ -291,6 +362,10 @@ function Register() {
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+
+              {errors.password && (
+                <p className="mt-1.5 text-xs font-medium text-red-600">{errors.password}</p>
+              )}
             </div>
 
             <div>
@@ -298,8 +373,11 @@ function Register() {
                 Confirm Password
               </label>
 
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
-                <LockKeyhole size={18} className="text-slate-400" />
+              <div className={wrapperClass('confirmPassword')}>
+                <LockKeyhole
+                  size={18}
+                  className={errors.confirmPassword ? 'text-red-500' : 'text-slate-400'}
+                />
 
                 <input
                   type={showConfirmPassword ? 'text' : 'password'}
@@ -307,7 +385,8 @@ function Register() {
                   required
                   minLength={8}
                   placeholder="Confirm your password"
-                  className="w-full bg-transparent py-3 text-sm outline-none"
+                  className={inputClass('confirmPassword')}
+                  onChange={() => clearFieldError('confirmPassword')}
                 />
 
                 <button
@@ -319,34 +398,52 @@ function Register() {
                   {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+
+              {errors.confirmPassword && (
+                <p className="mt-1.5 text-xs font-medium text-red-600">{errors.confirmPassword}</p>
+              )}
             </div>
 
-            <label className="flex cursor-pointer items-start gap-2 pt-1">
-              <input type="checkbox" required className="mt-1 h-4 w-4 accent-blue-600" />
+            <div>
+              <label className="flex cursor-pointer items-start gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  name="terms"
+                  required
+                  className="mt-1 h-4 w-4 accent-blue-600"
+                  onChange={() => clearFieldError('terms')}
+                />
 
-              <span className="text-xs leading-5 text-slate-500">
-                I agree to the{' '}
-                <Link
-                  to="/terms"
-                  className="font-medium text-blue-500 transition hover:text-blue-400 hover:underline"
-                >
-                  Terms of Service
-                </Link>{' '}
-                &{' '}
-                <Link
-                  to="/privacy"
-                  className="font-medium text-blue-500 transition hover:text-blue-400 hover:underline"
-                >
-                  Privacy Policy
-                </Link>
-                .
-              </span>
-            </label>
+                <span className="text-xs leading-5 text-slate-500">
+                  I agree to the{' '}
+                  <Link
+                    to="/terms"
+                    className="font-medium text-blue-500 transition hover:text-blue-400 hover:underline"
+                  >
+                    Terms of Service
+                  </Link>{' '}
+                  &{' '}
+                  <Link
+                    to="/privacy"
+                    className="font-medium text-blue-500 transition hover:text-blue-400 hover:underline"
+                  >
+                    Privacy Policy
+                  </Link>
+                  .
+                </span>
+              </label>
+
+              {errors.terms && (
+                <p className="mt-1.5 text-xs font-medium text-red-600">{errors.terms}</p>
+              )}
+            </div>
+
             {error && (
               <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
                 {error}
               </div>
             )}
+
             <button
               type="submit"
               disabled={loading}

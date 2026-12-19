@@ -25,10 +25,6 @@ export class WithdrawApplication {
       throw new ApplicationError('Application is already withdrawn', 409);
     }
 
-    if (application.status === 'SELECTED') {
-      throw new ApplicationError('A selected application cannot be withdrawn', 409);
-    }
-
     const updatedApplication = Application.create({
       id: application.id,
       jobId: application.jobId,

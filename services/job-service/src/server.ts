@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 
 import { connectDatabase } from './infrastructure/database/connection.js';
 import { MongoJobRepository } from './infrastructure/repositories/MongoJobRepository.js';
-import { HttpApplicationServiceClient } from './infrastructure/clients/HttpApplicationServiceClient.js';
+// import { HttpApplicationServiceClient } from './infrastructure/clients/HttpApplicationServiceClient.js';
 
 import { CreateJob } from './application/use-cases/CreateJob.js';
 import { GetJobById } from './application/use-cases/GetJobById.js';
@@ -29,14 +29,14 @@ app.use(express.json());
 
 const jobRepository = new MongoJobRepository();
 
-const applicationServiceClient = new HttpApplicationServiceClient();
+// const applicationServiceClient = new HttpApplicationServiceClient();
 
 const createJob = new CreateJob(jobRepository);
 const getJobById = new GetJobById(jobRepository);
 const getAllJobs = new GetAllJobs(jobRepository);
 const getRecruiterJobs = new GetRecruiterJobs(jobRepository);
 const updateJob = new UpdateJob(jobRepository);
-const changeJobStatus = new ChangeJobStatus(jobRepository, applicationServiceClient);
+const changeJobStatus = new ChangeJobStatus(jobRepository);
 const deleteJob = new DeleteJob(jobRepository);
 const getAllJobsForAdmin = new GetAllJobsForAdmin(jobRepository);
 const adminChangeJobStatus = new AdminChangeJobStatus(jobRepository);

@@ -1,8 +1,9 @@
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import axios from 'axios';
 import api from '../../services/api';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useAuth } from '../../hooks/useAuth';
+
 import {
   BriefcaseBusiness,
   Mail,
@@ -14,9 +15,15 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
+type FieldErrors = {
+  email?: string;
+  password?: string;
+};
+
 function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [errors, setErrors] = useState<FieldErrors>({});
 
   const { login } = useAuth();
 
@@ -28,18 +35,60 @@ function Login() {
 
   const successMessage = location.state?.successMessage;
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const wrapperClass = (field: keyof FieldErrors) =>
+    `flex items-center gap-3 rounded-xl border bg-white px-4 transition ${
+      errors[field]
+        ? 'border-red-500 ring-2 ring-red-100'
+        : 'border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100'
+    }`;
+
+  const clearFieldError = (field: keyof FieldErrors) => {
+    setErrors((previous) => ({
+      ...previous,
+      [field]: undefined,
+    }));
+    setError('');
+  };
+
+  const validateForm = (email: string, password: string) => {
+    const newErrors: FieldErrors = {};
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!email) {
+      newErrors.email = 'Email address is required';
+    } else if (!emailRegex.test(email)) {
+      newErrors.email = 'Please enter a valid email address';
+    }
+
+    if (!password) {
+      newErrors.password = 'Password is required';
+    }
+
+    return newErrors;
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     setError('');
-    setLoading(true);
 
     const formData = new FormData(event.currentTarget);
 
-    const email = formData.get('email') as string;
+    const email = (formData.get('email') as string).trim().toLowerCase();
     const password = formData.get('password') as string;
 
+    const validationErrors = validateForm(email, password);
+
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
+      return;
+    }
+
     try {
+      setLoading(true);
+
       const response = await api.post('/auth/login', {
         email,
         password,
@@ -137,6 +186,7 @@ function Login() {
               </div>
             ))}
           </div>
+
           <Link
             to="/"
             className="mt-10 inline-flex items-center gap-2 rounded-xl border border-blue-400/40 bg-blue-500/10 px-6 py-3 text-sm font-semibold text-white transition hover:border-blue-400 hover:bg-blue-600"
@@ -174,7 +224,7 @@ function Login() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="space-y-5">
             {successMessage && (
               <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
                 {successMessage}
@@ -186,8 +236,8 @@ function Login() {
                 Email Address
               </label>
 
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
-                <Mail size={18} className="text-slate-400" />
+              <div className={wrapperClass('email')}>
+                <Mail size={18} className={errors.email ? 'text-red-500' : 'text-slate-400'} />
 
                 <input
                   type="email"
@@ -195,8 +245,13 @@ function Login() {
                   required
                   placeholder="you@example.com"
                   className="w-full bg-transparent py-3.5 text-sm outline-none"
+                  onChange={() => clearFieldError('email')}
                 />
               </div>
+
+              {errors.email && (
+                <p className="mt-1.5 text-xs font-medium text-red-600">{errors.email}</p>
+              )}
             </div>
 
             <div>
@@ -211,8 +266,11 @@ function Login() {
                 </Link>
               </div>
 
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
-                <LockKeyhole size={18} className="text-slate-400" />
+              <div className={wrapperClass('password')}>
+                <LockKeyhole
+                  size={18}
+                  className={errors.password ? 'text-red-500' : 'text-slate-400'}
+                />
 
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -220,6 +278,7 @@ function Login() {
                   required
                   placeholder="Enter your password"
                   className="w-full bg-transparent py-3.5 text-sm outline-none"
+                  onChange={() => clearFieldError('password')}
                 />
 
                 <button
@@ -231,6 +290,10 @@ function Login() {
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+
+              {errors.password && (
+                <p className="mt-1.5 text-xs font-medium text-red-600">{errors.password}</p>
+              )}
             </div>
 
             <label className="flex cursor-pointer items-center gap-2">

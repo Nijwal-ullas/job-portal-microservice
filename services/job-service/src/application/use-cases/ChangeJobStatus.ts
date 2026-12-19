@@ -1,6 +1,5 @@
 import type { JobRepository } from '../../domain/repositories/JobRepository.js';
 import { Job } from '../../domain/entities/Job.js';
-import type { HttpApplicationServiceClient } from '../../infrastructure/clients/HttpApplicationServiceClient.js';
 
 type ChangeJobStatusInput = {
   jobId: string;
@@ -9,10 +8,7 @@ type ChangeJobStatusInput = {
 };
 
 export class ChangeJobStatus {
-  constructor(
-    private readonly jobRepository: JobRepository,
-    private readonly applicationServiceClient: HttpApplicationServiceClient
-  ) {}
+  constructor(private readonly jobRepository: JobRepository) {}
 
   async execute(input: ChangeJobStatusInput): Promise<Job> {
     const existingJob = await this.jobRepository.findById(input.jobId);
@@ -29,12 +25,8 @@ export class ChangeJobStatus {
       throw new Error('This job is archived and its status cannot be changed');
     }
 
-    if (existingJob.status === 'CLOSED' && input.status !== 'CLOSED') {
-      throw new Error('A closed job cannot be reopened');
-    }
-
-    if (input.status === 'CLOSED' && existingJob.status !== 'CLOSED') {
-      await this.applicationServiceClient.closeJobApplications(existingJob.id, input.recruiterId);
+    if (existingJob.status === input.status) {
+      return existingJob;
     }
 
     const updatedJob = Job.create({

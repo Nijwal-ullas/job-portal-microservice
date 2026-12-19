@@ -8,6 +8,7 @@ import {
   Users,
   Trash2,
   XCircle,
+  RotateCcw,
   Archive,
   AlertTriangle,
   Loader2,
@@ -67,19 +68,23 @@ const JobDetails = () => {
     };
   }, [id]);
 
-  const handleCloseJob = async () => {
-    if (!job) return;
+  const handleJobStatusChange = async () => {
+    if (!job || job.isArchived || actionLoading) return;
+
+    const newStatus: Job['status'] = job.status === 'CLOSED' ? 'PUBLISHED' : 'CLOSED';
 
     try {
       setActionLoading(true);
       setError('');
 
-      await changeJobStatus(job.id, 'CLOSED');
+      await changeJobStatus(job.id, newStatus);
 
-      setJob((previous) => (previous ? { ...previous, status: 'CLOSED' } : previous));
+      setJob((previous) => (previous ? { ...previous, status: newStatus } : previous));
     } catch (err) {
-      console.error('Failed to close job:', err);
-      setError('Unable to close this job. Please try again.');
+      console.error('Failed to change job status:', err);
+      setError(
+        `Unable to ${newStatus === 'CLOSED' ? 'close' : 'reopen'} this job. Please try again.`
+      );
     } finally {
       setActionLoading(false);
     }
@@ -156,150 +161,155 @@ const JobDetails = () => {
               </Link>
             </div>
           ) : (
-            <>
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="border-b border-slate-100 p-6 md:p-8">
-                  <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
-                    <div className="flex gap-4">
-                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-                        <Briefcase size={28} />
-                      </div>
-
-                      <div>
-                        <h1 className="text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">
-                          {job.title}
-                        </h1>
-
-                        <p className="mt-2 flex items-center gap-2 text-sm text-slate-500">
-                          <MapPin size={16} />
-                          {job.location}
-                        </p>
-                      </div>
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <div className="border-b border-slate-100 p-6 md:p-8">
+                <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
+                  <div className="flex gap-4">
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                      <Briefcase size={28} />
                     </div>
 
-                    <span
-                      className={`w-fit rounded-full px-4 py-1.5 text-xs font-bold ${statusStyle}`}
-                    >
-                      {archived ? 'ARCHIVED' : job.status}
-                    </span>
-                  </div>
+                    <div>
+                      <h1 className="text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">
+                        {job.title}
+                      </h1>
 
-                  <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-xl bg-slate-50 p-4">
-                      <Building2 size={19} className="text-blue-600" />
-                      <p className="mt-3 text-xs text-slate-500">Employment Type</p>
-                      <p className="mt-1 font-semibold text-slate-900">
-                        {job.employmentType.replaceAll('_', ' ')}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl bg-slate-50 p-4">
-                      <Briefcase size={19} className="text-blue-600" />
-                      <p className="mt-3 text-xs text-slate-500">Work Mode</p>
-                      <p className="mt-1 font-semibold text-slate-900">{job.workMode}</p>
-                    </div>
-
-                    <div className="rounded-xl bg-blue-50 p-4">
-                      <Users size={19} className="text-blue-600" />
-                      <p className="mt-3 text-xs text-blue-700">Total Vacancies</p>
-                      <p className="mt-1 text-2xl font-bold text-blue-700">{job.openings}</p>
-                    </div>
-
-                    <div className="rounded-xl bg-slate-50 p-4">
-                      <CalendarDays size={19} className="text-blue-600" />
-                      <p className="mt-3 text-xs text-slate-500">Job Status</p>
-                      <p className="mt-1 font-semibold text-slate-900">
-                        {archived ? 'Archived' : job.status}
+                      <p className="mt-2 flex items-center gap-2 text-sm text-slate-500">
+                        <MapPin size={16} />
+                        {job.location}
                       </p>
                     </div>
                   </div>
+
+                  <span
+                    className={`w-fit rounded-full px-4 py-1.5 text-xs font-bold ${statusStyle}`}
+                  >
+                    {archived ? 'ARCHIVED' : job.status}
+                  </span>
                 </div>
 
-                {archived && (
-                  <div className="border-b border-amber-200 bg-amber-50 p-5">
-                    <div className="flex items-start gap-3 text-amber-800">
-                      <Archive size={20} className="mt-0.5 shrink-0" />
-                      <div>
-                        <p className="font-semibold">This job has been archived by an admin.</p>
-                        <p className="mt-1 text-sm">
-                          It is hidden from public listings and cannot receive new applications. You
-                          can still manage existing applicants.
-                        </p>
-                        {job.archiveReason && (
-                          <p className="mt-2 text-sm">Reason: {job.archiveReason}</p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="p-6 md:p-8">
-                  <div className="mb-8">
-                    <h2 className="text-lg font-bold text-slate-900">Job Description</h2>
-
-                    <div className="mt-4 whitespace-pre-wrap text-sm leading-7 text-slate-600">
-                      {job.description}
-                    </div>
-                  </div>
-
-                  <div className="border-t border-slate-100 pt-6">
-                    <h2 className="text-lg font-bold text-slate-900">Job Management</h2>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                      Manage this job posting and its applicants.
+                <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <Building2 size={19} className="text-blue-600" />
+                    <p className="mt-3 text-xs text-slate-500">Employment Type</p>
+                    <p className="mt-1 font-semibold text-slate-900">
+                      {job.employmentType.replaceAll('_', ' ')}
                     </p>
+                  </div>
 
-                    <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                      <Link
-                        to="/recruiter/applicants"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-50 px-5 py-3 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
-                      >
-                        <Users size={18} />
-                        Manage Applicants
-                      </Link>
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <Briefcase size={19} className="text-blue-600" />
+                    <p className="mt-3 text-xs text-slate-500">Work Mode</p>
+                    <p className="mt-1 font-semibold text-slate-900">{job.workMode}</p>
+                  </div>
 
-                      {!archived && !closed && (
-                        <Link
-                          to={`/recruiter/jobs/${job.id}/edit`}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
-                        >
-                          <Pencil size={18} />
-                          Edit Job
-                        </Link>
-                      )}
+                  <div className="rounded-xl bg-blue-50 p-4">
+                    <Users size={19} className="text-blue-600" />
+                    <p className="mt-3 text-xs text-blue-700">Total Vacancies</p>
+                    <p className="mt-1 text-2xl font-bold text-blue-700">{job.openings}</p>
+                  </div>
 
-                      {!archived && !closed && (
-                        <button
-                          type="button"
-                          onClick={() => void handleCloseJob()}
-                          disabled={actionLoading}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-50 px-5 py-3 text-sm font-semibold text-orange-700 transition hover:bg-orange-100 disabled:opacity-50"
-                        >
-                          {actionLoading ? (
-                            <Loader2 size={18} className="animate-spin" />
-                          ) : (
-                            <XCircle size={18} />
-                          )}
-                          Close Job
-                        </button>
-                      )}
-
-                      {!archived && (
-                        <button
-                          type="button"
-                          onClick={() => setShowDeleteModal(true)}
-                          disabled={actionLoading}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
-                        >
-                          <Trash2 size={18} />
-                          Delete Job
-                        </button>
-                      )}
-                    </div>
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <CalendarDays size={19} className="text-blue-600" />
+                    <p className="mt-3 text-xs text-slate-500">Job Status</p>
+                    <p className="mt-1 font-semibold text-slate-900">
+                      {archived ? 'Archived' : job.status}
+                    </p>
                   </div>
                 </div>
               </div>
-            </>
+
+              {archived && (
+                <div className="border-b border-amber-200 bg-amber-50 p-5">
+                  <div className="flex items-start gap-3 text-amber-800">
+                    <Archive size={20} className="mt-0.5 shrink-0" />
+                    <div>
+                      <p className="font-semibold">This job has been archived by an admin.</p>
+                      <p className="mt-1 text-sm">
+                        It is hidden from public listings and cannot receive new applications. You
+                        can still manage existing applicants.
+                      </p>
+                      {job.archiveReason && (
+                        <p className="mt-2 text-sm">Reason: {job.archiveReason}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="p-6 md:p-8">
+                <div className="mb-8">
+                  <h2 className="text-lg font-bold text-slate-900">Job Description</h2>
+
+                  <div className="mt-4 whitespace-pre-wrap text-sm leading-7 text-slate-600">
+                    {job.description}
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-6">
+                  <h2 className="text-lg font-bold text-slate-900">Job Management</h2>
+
+                  <p className="mt-1 text-sm text-slate-500">
+                    Manage this job posting and its applicants.
+                  </p>
+
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                    <Link
+                      to="/recruiter/applicants"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-50 px-5 py-3 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                    >
+                      <Users size={18} />
+                      Manage Applicants
+                    </Link>
+
+                    {!archived && (
+                      <Link
+                        to={`/recruiter/jobs/${job.id}/edit`}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
+                      >
+                        <Pencil size={18} />
+                        Edit Job
+                      </Link>
+                    )}
+
+                    {!archived && job.status !== 'DRAFT' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleJobStatusChange()}
+                        disabled={actionLoading}
+                        className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                          closed
+                            ? 'bg-green-50 text-green-700 hover:bg-green-100'
+                            : 'bg-orange-50 text-orange-700 hover:bg-orange-100'
+                        }`}
+                      >
+                        {actionLoading ? (
+                          <Loader2 size={18} className="animate-spin" />
+                        ) : closed ? (
+                          <RotateCcw size={18} />
+                        ) : (
+                          <XCircle size={18} />
+                        )}
+
+                        {actionLoading ? 'Updating...' : closed ? 'Reopen Job' : 'Close Job'}
+                      </button>
+                    )}
+
+                    {!archived && (
+                      <button
+                        type="button"
+                        onClick={() => setShowDeleteModal(true)}
+                        disabled={actionLoading}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                      >
+                        <Trash2 size={18} />
+                        Delete Job
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
         </div>
       </div>

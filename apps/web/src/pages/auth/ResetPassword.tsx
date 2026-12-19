@@ -1,8 +1,15 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+
 import { BriefcaseBusiness, LockKeyhole, Eye, EyeOff, ArrowRight, ShieldCheck } from 'lucide-react';
+
 import api from '../../services/api';
+
+type FieldErrors = {
+  password?: string;
+  confirmPassword?: string;
+};
 
 function ResetPassword() {
   const location = useLocation();
@@ -17,9 +24,38 @@ function ResetPassword() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const validateForm = () => {
+    const newErrors: FieldErrors = {};
+
+    if (!password) {
+      newErrors.password = 'New password is required';
+    } else if (password.length < 8) {
+      newErrors.password = 'Password must contain at least 8 characters';
+    }
+
+    if (!confirmPassword) {
+      newErrors.confirmPassword = 'Please confirm your new password';
+    } else if (password !== confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match';
+    }
+
+    return newErrors;
+  };
+
+  const clearFieldError = (field: keyof FieldErrors) => {
+    setErrors((previous) => ({
+      ...previous,
+      [field]: undefined,
+    }));
+
+    setError('');
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
     setError('');
 
     if (!email || !resetToken) {
@@ -27,13 +63,11 @@ function ResetPassword() {
       return;
     }
 
-    if (password.length < 8) {
-      setError('Password must contain at least 8 characters.');
-      return;
-    }
+    const validationErrors = validateForm();
 
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.');
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
       return;
     }
 
@@ -68,7 +102,9 @@ function ResetPassword() {
       <div className="flex min-h-screen items-center justify-center bg-[#f7f9fc] px-5">
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xl">
           <h1 className="text-xl font-extrabold text-slate-900">Reset session expired</h1>
+
           <p className="mt-3 text-sm text-slate-500">Please request a new password reset code.</p>
+
           <Link
             to="/forgot-password"
             className="mt-6 inline-flex rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-700"
@@ -80,6 +116,13 @@ function ResetPassword() {
     );
   }
 
+  const inputWrapperClass = (field: keyof FieldErrors) =>
+    `flex items-center gap-3 rounded-xl border bg-white px-4 transition ${
+      errors[field]
+        ? 'border-red-500 ring-2 ring-red-100'
+        : 'border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100'
+    }`;
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#f7f9fc] px-5 py-10">
       <div className="w-full max-w-md">
@@ -87,6 +130,7 @@ function ResetPassword() {
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white">
             <BriefcaseBusiness size={22} />
           </div>
+
           <span className="text-xl font-extrabold text-slate-900">
             SkillConnect <span className="text-blue-600">AI</span>
           </span>
@@ -107,23 +151,39 @@ function ResetPassword() {
             Choose a strong password for your SkillConnect AI account.
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="mt-7 space-y-5">
             <div>
               <label className="mb-2 block text-sm font-semibold text-slate-700">
                 New password
               </label>
 
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
-                <LockKeyhole size={18} className="text-slate-400" />
+              <div className={inputWrapperClass('password')}>
+                <LockKeyhole
+                  size={18}
+                  className={errors.password ? 'text-red-500' : 'text-slate-400'}
+                />
+
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
                   minLength={8}
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    clearFieldError('password');
+
+                    if (confirmPassword) {
+                      setErrors((previous) => ({
+                        ...previous,
+                        confirmPassword: undefined,
+                      }));
+                    }
+                  }}
                   placeholder="Enter new password"
                   className="w-full bg-transparent py-3.5 text-sm outline-none"
+                  aria-invalid={!!errors.password}
                 />
+
                 <button
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
@@ -133,7 +193,12 @@ function ResetPassword() {
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
-              <p className="mt-2 text-xs text-slate-400">Use at least 8 characters.</p>
+
+              {errors.password ? (
+                <p className="mt-1.5 text-xs font-medium text-red-600">{errors.password}</p>
+              ) : (
+                <p className="mt-2 text-xs text-slate-400">Use at least 8 characters.</p>
+              )}
             </div>
 
             <div>
@@ -141,17 +206,26 @@ function ResetPassword() {
                 Confirm new password
               </label>
 
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
-                <LockKeyhole size={18} className="text-slate-400" />
+              <div className={inputWrapperClass('confirmPassword')}>
+                <LockKeyhole
+                  size={18}
+                  className={errors.confirmPassword ? 'text-red-500' : 'text-slate-400'}
+                />
+
                 <input
                   type={showConfirmPassword ? 'text' : 'password'}
                   required
                   minLength={8}
                   value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  onChange={(event) => {
+                    setConfirmPassword(event.target.value);
+                    clearFieldError('confirmPassword');
+                  }}
                   placeholder="Confirm new password"
                   className="w-full bg-transparent py-3.5 text-sm outline-none"
+                  aria-invalid={!!errors.confirmPassword}
                 />
+
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((value) => !value)}
@@ -161,6 +235,10 @@ function ResetPassword() {
                   {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+
+              {errors.confirmPassword && (
+                <p className="mt-1.5 text-xs font-medium text-red-600">{errors.confirmPassword}</p>
+              )}
             </div>
 
             {error && (
@@ -171,7 +249,7 @@ function ResetPassword() {
 
             <button
               type="submit"
-              disabled={loading || !password || !confirmPassword}
+              disabled={loading}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? 'Updating password...' : 'Reset password'}

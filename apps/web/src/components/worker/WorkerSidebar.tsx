@@ -37,11 +37,6 @@ const workspaceItems: SidebarItem[] = [
     icon: BriefcaseBusiness,
   },
   {
-    label: 'My Profile',
-    path: '/worker/profile',
-    icon: UserRound,
-  },
-  {
     label: 'Resume ATS Score',
     path: '/worker/resume',
     icon: FileText,
@@ -50,6 +45,11 @@ const workspaceItems: SidebarItem[] = [
     label: 'Messages',
     path: '/worker/messages',
     icon: MessageCircle,
+  },
+  {
+    label: 'My Profile',
+    path: '/worker/profile',
+    icon: UserRound,
   },
 ];
 
