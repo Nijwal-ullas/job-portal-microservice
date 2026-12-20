@@ -16,6 +16,10 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
+  Upload,
+  ShieldCheck,
+  FileCheck,
+  AlertCircle,
 } from 'lucide-react';
 
 import RecruiterLayout from '../../layouts/RecruiterLayout';
@@ -24,11 +28,14 @@ import {
   getMyRecruiterProfile,
   createRecruiterProfile,
   updateRecruiterProfile,
+  uploadRecruiterVerificationDocument,
 } from '../../services/profileService';
 
 import type {
   RecruiterProfile as RecruiterProfileType,
   RecruiterProfilePayload,
+  RecruiterVerificationDocumentType,
+  RecruiterVerificationStatus,
 } from '../../services/profileService';
 
 import { useAuth } from '../../hooks/useAuth';
@@ -44,7 +51,27 @@ const initialForm: RecruiterProfilePayload = {
   industry: '',
   description: '',
   location: '',
+  companyRegistrationNumber: '',
 };
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+const documentTypes: {
+  type: RecruiterVerificationDocumentType;
+  title: string;
+  description: string;
+}[] = [
+  {
+    type: 'COMPANY_REGISTRATION',
+    title: 'Company Registration Document',
+    description: 'Upload your official company registration certificate.',
+  },
+  {
+    type: 'RECRUITER_AUTHORIZATION',
+    title: 'Recruiter Authorization Document',
+    description: 'Upload proof that you are authorized to recruit for this company.',
+  },
+];
 
 function RecruiterProfile() {
   const { user } = useAuth();
@@ -61,6 +88,16 @@ function RecruiterProfile() {
   const [success, setSuccess] = useState('');
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  const [verificationStatus, setVerificationStatus] =
+    useState<RecruiterVerificationStatus>('NOT_SUBMITTED');
+
+  const [verificationDocuments, setVerificationDocuments] = useState<
+    RecruiterProfileType['verificationDocuments']
+  >([]);
+
+  const [uploadingDocument, setUploadingDocument] =
+    useState<RecruiterVerificationDocumentType | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,11 +119,17 @@ function RecruiterProfile() {
           industry: data.industry,
           description: data.description,
           location: data.location,
+          companyRegistrationNumber: data.companyRegistrationNumber || '',
         });
+
+        setVerificationStatus(data.verificationStatus ?? 'NOT_SUBMITTED');
+        setVerificationDocuments(data.verificationDocuments ?? []);
       } catch {
         if (cancelled) return;
 
         setProfile(null);
+        setVerificationStatus('NOT_SUBMITTED');
+        setVerificationDocuments([]);
 
         setForm({
           ...initialForm,
@@ -157,7 +200,7 @@ function RecruiterProfile() {
 
     if (
       form.website?.trim() &&
-      !/^(https?:\/\/)?([\w-]+\.)+[\w-]{2,}(\/.*)?$/i.test(form.website?.trim())
+      !/^(https?:\/\/)?([\w-]+\.)+[\w-]{2,}(\/.*)?$/i.test(form.website.trim())
     ) {
       newErrors.website = 'Please enter a valid website URL.';
     }
@@ -204,6 +247,7 @@ function RecruiterProfile() {
         industry: form.industry.trim(),
         description: form.description.trim(),
         location: form.location.trim(),
+        companyRegistrationNumber: form.companyRegistrationNumber?.trim() || undefined,
       };
 
       const updatedProfile = profile
@@ -221,7 +265,12 @@ function RecruiterProfile() {
         industry: updatedProfile.industry,
         description: updatedProfile.description,
         location: updatedProfile.location,
+        companyRegistrationNumber: updatedProfile.companyRegistrationNumber || '',
       });
+
+      setVerificationStatus(updatedProfile.verificationStatus ?? 'NOT_SUBMITTED');
+
+      setVerificationDocuments(updatedProfile.verificationDocuments ?? []);
 
       setFieldErrors({});
       setEditing(false);
@@ -229,7 +278,7 @@ function RecruiterProfile() {
       setSuccess(
         profile
           ? 'Recruiter profile updated successfully.'
-          : 'Recruiter profile created successfully.'
+          : 'Recruiter profile created successfully. You can now upload your verification documents.'
       );
     } catch (err: unknown) {
       const message =
@@ -252,12 +301,78 @@ function RecruiterProfile() {
     }
   };
 
-  const statusConfig = {
+  const handleVerificationDocumentUpload = async (
+    documentType: RecruiterVerificationDocumentType,
+    event: ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    setError('');
+    setSuccess('');
+
+    const isPdf = file.type === 'application/pdf' && file.name.toLowerCase().endsWith('.pdf');
+
+    if (!isPdf) {
+      setError('Only PDF documents are allowed.');
+      event.target.value = '';
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      setError('The document must be smaller than 5 MB.');
+      event.target.value = '';
+      return;
+    }
+
+    try {
+      setUploadingDocument(documentType);
+
+      const result = await uploadRecruiterVerificationDocument(documentType, file);
+
+      setVerificationStatus(result.verificationStatus);
+      setVerificationDocuments(result.documents);
+
+      setProfile((previous) =>
+        previous
+          ? {
+              ...previous,
+              verificationStatus: result.verificationStatus,
+              verificationDocuments: result.documents,
+            }
+          : previous
+      );
+
+      setSuccess('Verification document uploaded successfully.');
+    } catch (err: unknown) {
+      const message =
+        typeof err === 'object' &&
+        err !== null &&
+        'response' in err &&
+        typeof err.response === 'object' &&
+        err.response !== null &&
+        'data' in err.response &&
+        typeof err.response.data === 'object' &&
+        err.response.data !== null &&
+        'message' in err.response.data &&
+        typeof err.response.data.message === 'string'
+          ? err.response.data.message
+          : 'Unable to upload the document. Please try again.';
+
+      setError(message);
+    } finally {
+      setUploadingDocument(null);
+      event.target.value = '';
+    }
+  };
+
+  const approvalStatusConfig = {
     PENDING: {
       label: 'Pending Approval',
       icon: Clock,
       className: 'bg-amber-50 text-amber-700 border-amber-200',
-      description: 'Your profile is waiting for admin approval.',
+      description: 'Your recruiter profile is waiting for admin approval.',
     },
     APPROVED: {
       label: 'Approved',
@@ -270,6 +385,40 @@ function RecruiterProfile() {
       icon: XCircle,
       className: 'bg-red-50 text-red-700 border-red-200',
       description: 'Your recruiter profile was rejected. Please contact the administrator.',
+    },
+  };
+
+  const verificationStatusConfig = {
+    NOT_SUBMITTED: {
+      label: 'Not Submitted',
+      icon: FileText,
+      className: 'bg-slate-50 text-slate-700 border-slate-200',
+      description: 'Upload both required documents to submit your company for verification.',
+    },
+    SUBMITTED: {
+      label: 'Submitted',
+      icon: Upload,
+      className: 'bg-blue-50 text-blue-700 border-blue-200',
+      description: 'Your documents have been submitted and are waiting for admin review.',
+    },
+    UNDER_REVIEW: {
+      label: 'Under Review',
+      icon: Clock,
+      className: 'bg-amber-50 text-amber-700 border-amber-200',
+      description: 'The administrator is currently reviewing your verification documents.',
+    },
+    ADDITIONAL_INFO_REQUIRED: {
+      label: 'Additional Information Required',
+      icon: AlertCircle,
+      className: 'bg-orange-50 text-orange-700 border-orange-200',
+      description:
+        'The administrator needs additional information. Please review the request and upload the required documents.',
+    },
+    VERIFIED: {
+      label: 'Verified',
+      icon: ShieldCheck,
+      className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      description: 'Your company verification has been completed successfully.',
     },
   };
 
@@ -324,9 +473,13 @@ function RecruiterProfile() {
     );
   }
 
-  const status = profile ? statusConfig[profile.approvalStatus] : null;
+  const approvalStatus = profile ? approvalStatusConfig[profile.approvalStatus] : null;
 
-  const StatusIcon = status?.icon;
+  const ApprovalIcon = approvalStatus?.icon;
+
+  const currentVerificationStatus = verificationStatusConfig[verificationStatus];
+
+  const VerificationIcon = currentVerificationStatus.icon;
 
   return (
     <RecruiterLayout>
@@ -336,7 +489,7 @@ function RecruiterProfile() {
             <h1 className="text-2xl font-bold text-slate-900">Recruiter Profile</h1>
 
             <p className="mt-1 text-sm text-slate-500">
-              Manage your company and recruiter information.
+              Manage your company information and verification documents.
             </p>
           </div>
 
@@ -357,13 +510,15 @@ function RecruiterProfile() {
           )}
         </div>
 
-        {status && StatusIcon && (
-          <div className={`flex items-start gap-3 rounded-2xl border p-4 ${status.className}`}>
-            <StatusIcon size={22} className="mt-0.5 shrink-0" />
+        {approvalStatus && ApprovalIcon && (
+          <div
+            className={`flex items-start gap-3 rounded-2xl border p-4 ${approvalStatus.className}`}
+          >
+            <ApprovalIcon size={22} className="mt-0.5 shrink-0" />
 
             <div>
-              <p className="font-bold">{status.label}</p>
-              <p className="mt-1 text-sm">{status.description}</p>
+              <p className="font-bold">{approvalStatus.label}</p>
+              <p className="mt-1 text-sm">{approvalStatus.description}</p>
             </div>
           </div>
         )}
@@ -373,8 +528,8 @@ function RecruiterProfile() {
             <h2 className="font-bold text-blue-900">Complete your recruiter profile</h2>
 
             <p className="mt-1 text-sm text-blue-700">
-              Add your company details to establish your recruiter identity. Your profile will be
-              submitted for admin approval.
+              Add your company details first. After saving your profile, you can upload your
+              verification documents.
             </p>
           </div>
         )}
@@ -428,6 +583,14 @@ function RecruiterProfile() {
               {renderInput('Company Website', 'website', Globe, 'https://example.com', false)}
 
               {renderInput('Company Location', 'location', MapPin, 'City, State, Country')}
+
+              {renderInput(
+                'Company Registration Number',
+                'companyRegistrationNumber',
+                FileCheck,
+                'Enter your company registration number',
+                false
+              )}
             </div>
 
             <div className="mt-5">
@@ -498,6 +661,7 @@ function RecruiterProfile() {
                       industry: profile.industry,
                       description: profile.description,
                       location: profile.location,
+                      companyRegistrationNumber: profile.companyRegistrationNumber || '',
                     });
 
                     setEditing(false);
@@ -523,6 +687,151 @@ function RecruiterProfile() {
             </div>
           )}
         </form>
+
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-100 p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600">
+                  <ShieldCheck size={22} />
+                </div>
+
+                <div>
+                  <h2 className="font-bold text-slate-900">Company Verification</h2>
+
+                  <p className="text-sm text-slate-500">
+                    Submit documents to verify your company and recruiter identity.
+                  </p>
+                </div>
+              </div>
+
+              <span
+                className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${currentVerificationStatus.className}`}
+              >
+                <VerificationIcon size={15} />
+                {currentVerificationStatus.label}
+              </span>
+            </div>
+
+            <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
+              {currentVerificationStatus.description}
+            </p>
+
+            <p className="mt-3 text-xs text-slate-500">
+              Accepted format: PDF only. Maximum file size: 5 MB per document.
+            </p>
+          </div>
+
+          <div className="space-y-5 p-6">
+            {documentTypes.map((document) => {
+              const uploadedDocument = verificationDocuments.find(
+                (item) => item.documentType === document.type
+              );
+
+              const isUploading = uploadingDocument === document.type;
+
+              return (
+                <div key={document.type} className="rounded-xl border border-slate-200 p-5">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex items-start gap-3">
+                      <div className="rounded-lg bg-blue-50 p-2.5 text-blue-600">
+                        <FileText size={21} />
+                      </div>
+
+                      <div>
+                        <h3 className="font-semibold text-slate-800">{document.title}</h3>
+
+                        <p className="mt-1 text-sm text-slate-500">{document.description}</p>
+                      </div>
+                    </div>
+
+                    {uploadedDocument ? (
+                      <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                        <CheckCircle2 size={14} />
+                        Uploaded
+                      </span>
+                    ) : (
+                      <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">
+                        <Clock size={14} />
+                        Required
+                      </span>
+                    )}
+                  </div>
+
+                  {uploadedDocument && (
+                    <div className="mt-4 flex items-center gap-3 rounded-lg bg-slate-50 p-3">
+                      <FileCheck size={19} className="shrink-0 text-emerald-600" />
+
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-slate-700">
+                          {uploadedDocument.originalName}
+                        </p>
+
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {(uploadedDocument.size / 1024 / 1024).toFixed(2)} MB
+                          {' · '}
+                          Uploaded {new Date(uploadedDocument.uploadedAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-4">
+                    <label
+                      htmlFor={`document-${document.type}`}
+                      className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${
+                        !profile || uploadingDocument
+                          ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                          : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
+                      }`}
+                    >
+                      {isUploading ? (
+                        <Loader2 size={17} className="animate-spin" />
+                      ) : (
+                        <Upload size={17} />
+                      )}
+
+                      {isUploading
+                        ? 'Uploading...'
+                        : uploadedDocument
+                          ? 'Replace Document'
+                          : 'Upload Document'}
+                    </label>
+
+                    <input
+                      id={`document-${document.type}`}
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      className="hidden"
+                      disabled={!profile || uploadingDocument !== null}
+                      onChange={(event) =>
+                        void handleVerificationDocumentUpload(document.type, event)
+                      }
+                    />
+
+                    {!profile && (
+                      <p className="mt-2 text-xs text-amber-700">
+                        Save your recruiter profile before uploading documents.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="border-t border-slate-100 bg-slate-50 px-6 py-4">
+            <div className="flex items-start gap-2 text-sm text-slate-600">
+              <ShieldCheck size={17} className="mt-0.5 shrink-0 text-emerald-600" />
+
+              <p>
+                Your verification documents are submitted for administrator review. Uploading
+                documents does not automatically verify your company or approve your recruiter
+                account.
+              </p>
+            </div>
+          </div>
+        </section>
       </div>
     </RecruiterLayout>
   );

@@ -32,6 +32,7 @@ function Recruiters() {
   const [filter, setFilter] = useState<RecruiterFilter>('ALL');
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+
   const [confirmation, setConfirmation] = useState<{
     recruiter: AdminRecruiter;
     status: RecruiterApprovalStatus;
@@ -152,6 +153,32 @@ function Recruiters() {
     }
   };
 
+  const getVerificationStyle = (status?: string) => {
+    switch (status) {
+      case 'VERIFIED':
+        return 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400';
+
+      case 'SUBMITTED':
+      case 'UNDER_REVIEW':
+        return 'border-blue-500/20 bg-blue-500/10 text-blue-400';
+
+      case 'ADDITIONAL_INFO_REQUIRED':
+        return 'border-orange-500/20 bg-orange-500/10 text-orange-400';
+
+      default:
+        return 'border-slate-700 bg-slate-800 text-slate-400';
+    }
+  };
+
+  const formatVerificationStatus = (status?: string) => {
+    const value = status || 'NOT_SUBMITTED';
+
+    return value
+      .replaceAll('_', ' ')
+      .toLowerCase()
+      .replace(/\b\w/g, (character) => character.toUpperCase());
+  };
+
   const filterOptions: {
     label: string;
     value: RecruiterFilter;
@@ -171,7 +198,7 @@ function Recruiters() {
           <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">Recruiter Management</h1>
 
           <p className="mt-2 text-sm text-slate-400">
-            Review companies and manage recruiter verification.
+            Review companies and manage recruiter approval and company verification.
           </p>
         </div>
 
@@ -195,21 +222,21 @@ function Recruiters() {
         />
 
         <StatCard
-          title="Pending Verification"
+          title="Pending Approval"
           value={stats.pending}
           icon={<Clock size={21} />}
           color="amber"
         />
 
         <StatCard
-          title="Approved Companies"
+          title="Approved Recruiters"
           value={stats.approved}
           icon={<ShieldCheck size={21} />}
           color="emerald"
         />
 
         <StatCard
-          title="Rejected Companies"
+          title="Rejected Recruiters"
           value={stats.rejected}
           icon={<ShieldX size={21} />}
           color="red"
@@ -297,14 +324,15 @@ function Recruiters() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1000px] text-left text-sm">
+            <table className="w-full min-w-[1150px] text-left text-sm">
               <thead className="bg-slate-900/60 text-xs uppercase text-slate-500">
                 <tr>
                   <th className="px-6 py-4 font-medium">Company</th>
                   <th className="px-6 py-4 font-medium">Recruiter</th>
                   <th className="px-6 py-4 font-medium">Industry</th>
                   <th className="px-6 py-4 font-medium">Location</th>
-                  <th className="px-6 py-4 font-medium">Verification</th>
+                  <th className="px-6 py-4 font-medium">Approval Status</th>
+                  <th className="px-6 py-4 font-medium">Company Verification</th>
                   <th className="px-6 py-4 text-right font-medium">Actions</th>
                 </tr>
               </thead>
@@ -358,6 +386,14 @@ function Recruiters() {
                     </td>
 
                     <td className="px-6 py-5">
+                      <span
+                        className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${getVerificationStyle(recruiter.verificationStatus)}`}
+                      >
+                        {formatVerificationStatus(recruiter.verificationStatus)}
+                      </span>
+                    </td>
+
+                    <td className="px-6 py-5">
                       <div className="flex justify-end gap-2">
                         {recruiter.approvalStatus !== 'APPROVED' && (
                           <button
@@ -369,7 +405,7 @@ function Recruiters() {
                                 status: 'APPROVED',
                               })
                             }
-                            title="Approve recruiter"
+                            title="Approve recruiter account"
                             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-400 transition hover:bg-emerald-500/20 disabled:opacity-50"
                           >
                             {updatingId === recruiter.id ? (
@@ -391,7 +427,7 @@ function Recruiters() {
                                 status: 'REJECTED',
                               })
                             }
-                            title="Reject recruiter"
+                            title="Reject recruiter account"
                             className="inline-flex items-center gap-1.5 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 transition hover:bg-red-500/20 disabled:opacity-50"
                           >
                             <X size={14} />
@@ -418,11 +454,14 @@ function Recruiters() {
         <ShieldCheck size={20} className="mt-0.5 shrink-0 text-blue-400" />
 
         <div>
-          <p className="text-sm font-semibold text-blue-300">Recruiter verification</p>
+          <p className="text-sm font-semibold text-blue-300">
+            Recruiter approval and company verification
+          </p>
 
           <p className="mt-1 text-xs leading-6 text-slate-400">
-            Only approved recruiters should be allowed to publish jobs. Review company information
-            before approving a recruiter.
+            Account approval controls whether a recruiter can publish jobs. Company verification is
+            a separate process in which an administrator reviews the submitted company documents.
+            Approving a recruiter account does not automatically verify the company.
           </p>
         </div>
       </div>
@@ -445,7 +484,9 @@ function Recruiters() {
             </div>
 
             <h2 className="text-xl font-bold text-white">
-              {confirmation.status === 'APPROVED' ? 'Approve Recruiter?' : 'Reject Recruiter?'}
+              {confirmation.status === 'APPROVED'
+                ? 'Approve Recruiter Account?'
+                : 'Reject Recruiter Account?'}
             </h2>
 
             <p className="mt-3 text-sm leading-6 text-slate-400">
@@ -456,8 +497,8 @@ function Recruiters() {
 
             <p className="mt-2 text-xs text-slate-500">
               {confirmation.status === 'APPROVED'
-                ? 'This recruiter will be verified and can access approved recruiter features.'
-                : 'This recruiter profile will be marked as rejected.'}
+                ? 'This recruiter account will be approved and can access approved recruiter features. Company verification remains a separate review process.'
+                : 'This recruiter account will be marked as rejected.'}
             </p>
 
             <div className="mt-7 flex justify-end gap-3">

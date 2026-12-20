@@ -2,6 +2,11 @@ import api from './api';
 
 export type RecruiterApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
+export type RecruiterVerificationStatus =
+  'NOT_SUBMITTED' | 'SUBMITTED' | 'UNDER_REVIEW' | 'ADDITIONAL_INFO_REQUIRED' | 'VERIFIED';
+
+export type RecruiterVerificationDocumentType = 'COMPANY_REGISTRATION' | 'RECRUITER_AUTHORIZATION';
+
 export type WorkerAccountStatus = 'ACTIVE' | 'SUSPENDED';
 
 export interface AdminRecruiter {
@@ -16,6 +21,13 @@ export interface AdminRecruiter {
   description: string;
   location: string;
   approvalStatus: RecruiterApprovalStatus;
+  companyRegistrationNumber?: string;
+  verificationStatus: RecruiterVerificationStatus;
+  verificationDocuments: {
+    documentType: RecruiterVerificationDocumentType;
+    originalName: string;
+    uploadedAt: string;
+  }[];
 }
 
 interface RecruitersResponse {
@@ -32,6 +44,7 @@ interface RecruiterResponse {
 
 export const getAllRecruiters = async (): Promise<AdminRecruiter[]> => {
   const response = await api.get<RecruitersResponse>('/admin/recruiters');
+
   return response.data.data;
 };
 
@@ -42,6 +55,69 @@ export const updateRecruiterApproval = async (
   const response = await api.patch<RecruiterResponse>(`/admin/recruiters/${recruiterId}/approval`, {
     approvalStatus,
   });
+
+  return response.data.data;
+};
+
+export interface AdminRecruiterVerificationDocument {
+  documentType: RecruiterVerificationDocumentType;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  uploadedAt: string;
+}
+
+export interface AdminRecruiterApprovalReview {
+  reviewedBy: string;
+  previousStatus: RecruiterApprovalStatus;
+  newStatus: RecruiterApprovalStatus;
+  reason?: string;
+  reviewedAt: string;
+}
+
+export interface AdminRecruiterVerificationDetails {
+  id: string;
+  companyName: string;
+  recruiterName: string;
+  companyRegistrationNumber?: string;
+  approvalStatus: RecruiterApprovalStatus;
+  verificationStatus: RecruiterVerificationStatus;
+  documents: AdminRecruiterVerificationDocument[];
+  approvalReviewHistory: AdminRecruiterApprovalReview[];
+}
+
+interface RecruiterVerificationResponse {
+  success: boolean;
+  message: string;
+  data: AdminRecruiterVerificationDetails;
+}
+
+interface RecruiterDocumentDownloadResponse {
+  success: boolean;
+  message: string;
+  data: {
+    downloadUrl: string;
+    expiresIn: number;
+  };
+}
+
+export const getRecruiterVerificationDetails = async (
+  recruiterId: string
+): Promise<AdminRecruiterVerificationDetails> => {
+  const response = await api.get<RecruiterVerificationResponse>(
+    `/admin/recruiters/${recruiterId}/verification`
+  );
+
+  return response.data.data;
+};
+
+export const getRecruiterVerificationDocumentUrl = async (
+  recruiterId: string,
+  documentType: RecruiterVerificationDocumentType
+): Promise<{ downloadUrl: string; expiresIn: number }> => {
+  const response = await api.get<RecruiterDocumentDownloadResponse>(
+    `/admin/recruiters/${recruiterId}/verification/documents/${documentType}/download`
+  );
 
   return response.data.data;
 };
@@ -68,6 +144,7 @@ interface WorkerResponse {
 
 export const getAllWorkers = async (): Promise<AdminWorker[]> => {
   const response = await api.get<WorkersResponse>('/auth/admin/workers');
+
   return response.data.data;
 };
 
@@ -154,6 +231,7 @@ export const getAllApplicationsForAdmin = async (): Promise<AdminWorkerApplicati
 
   return response.data.data.map((item) => {
     const application = 'props' in item ? item.props : item;
+
     return { ...application };
   });
 };
@@ -194,11 +272,13 @@ interface AdminJobsResponse {
 }
 
 export const getJobById = async (jobId: string): Promise<AdminJob> => {
-  const response = await api.get<{ success: boolean; data: AdminJob | AdminJobEntityResponse }>(
-    `/jobs/${jobId}`
-  );
+  const response = await api.get<{
+    success: boolean;
+    data: AdminJob | AdminJobEntityResponse;
+  }>(`/jobs/${jobId}`);
 
   const job = response.data.data;
+
   return 'props' in job ? job.props : job;
 };
 
@@ -207,6 +287,7 @@ export const getAllJobsForAdmin = async (): Promise<AdminJob[]> => {
 
   return response.data.data.map((item) => {
     const job = 'props' in item ? item.props : item;
+
     return { ...job };
   });
 };

@@ -1,4 +1,5 @@
 import { RecruiterProfile } from '../../domain/entities/RecruiterProfile.js';
+
 import type { RecruiterApprovalStatus } from '../../domain/entities/RecruiterProfile.js';
 
 import type { RecruiterProfileRepository } from '../../domain/repositories/RecruiterProfileRepository.js';
@@ -18,29 +19,26 @@ export class UpdateRecruiterApprovalStatus {
       throw new Error('Recruiter profile not found');
     }
 
-    const updatedProfile = await this.recruiterProfileRepository.update(
-      this.createUpdatedProfile(existingProfile, input.approvalStatus)
-    );
+    const updatedProfile = RecruiterProfile.create({
+      id: existingProfile.id,
+      userId: existingProfile.userId,
+      companyName: existingProfile.companyName,
+      recruiterName: existingProfile.recruiterName,
+      companyEmail: existingProfile.companyEmail,
+      phone: existingProfile.phone,
+      website: existingProfile.website,
+      industry: existingProfile.industry,
+      description: existingProfile.description,
+      location: existingProfile.location,
 
-    return updatedProfile;
-  }
+      approvalStatus: input.approvalStatus,
 
-  private createUpdatedProfile(
-    profile: RecruiterProfile,
-    approvalStatus: RecruiterApprovalStatus
-  ): RecruiterProfile {
-    return RecruiterProfile.create({
-      id: profile.id,
-      userId: profile.userId,
-      companyName: profile.companyName,
-      recruiterName: profile.recruiterName,
-      companyEmail: profile.companyEmail,
-      phone: profile.phone,
-      website: profile.website,
-      industry: profile.industry,
-      description: profile.description,
-      location: profile.location,
-      approvalStatus,
+      companyRegistrationNumber: existingProfile.companyRegistrationNumber,
+      verificationStatus: existingProfile.verificationStatus,
+      verificationDocuments: existingProfile.verificationDocuments,
+      approvalReviewHistory: existingProfile.approvalReviewHistory,
     });
+
+    return this.recruiterProfileRepository.update(updatedProfile);
   }
 }

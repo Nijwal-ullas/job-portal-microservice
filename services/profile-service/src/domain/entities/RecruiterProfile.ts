@@ -1,5 +1,27 @@
 export type RecruiterApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
+export type RecruiterVerificationStatus =
+  'NOT_SUBMITTED' | 'SUBMITTED' | 'UNDER_REVIEW' | 'ADDITIONAL_INFO_REQUIRED' | 'VERIFIED';
+
+export type RecruiterVerificationDocumentType = 'COMPANY_REGISTRATION' | 'RECRUITER_AUTHORIZATION';
+
+export interface RecruiterVerificationDocument {
+  documentType: RecruiterVerificationDocumentType;
+  storageKey: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  uploadedAt: Date;
+}
+
+export interface RecruiterApprovalReview {
+  reviewedBy: string;
+  previousStatus: RecruiterApprovalStatus;
+  newStatus: RecruiterApprovalStatus;
+  reason?: string;
+  reviewedAt: Date;
+}
+
 interface RecruiterProfileProps {
   id: string;
   userId: string;
@@ -12,6 +34,14 @@ interface RecruiterProfileProps {
   description: string;
   location: string;
   approvalStatus: RecruiterApprovalStatus;
+
+  // Company verification information
+  companyRegistrationNumber?: string;
+  verificationStatus?: RecruiterVerificationStatus;
+  verificationDocuments?: RecruiterVerificationDocument[];
+
+  // Admin approval history
+  approvalReviewHistory?: RecruiterApprovalReview[];
 }
 
 export class RecruiterProfile {
@@ -21,12 +51,15 @@ export class RecruiterProfile {
     if (!props.userId.trim()) {
       throw new Error('User ID is required');
     }
+
     if (!props.companyName.trim()) {
       throw new Error('Company name is required');
     }
+
     if (!props.recruiterName.trim()) {
       throw new Error('Recruiter name is required');
     }
+
     if (!props.companyEmail.trim()) {
       throw new Error('Company email is required');
     }
@@ -40,8 +73,13 @@ export class RecruiterProfile {
       industry: props.industry.trim(),
       description: props.description.trim(),
       location: props.location.trim(),
+      companyRegistrationNumber: props.companyRegistrationNumber?.trim(),
+      verificationStatus: props.verificationStatus ?? 'NOT_SUBMITTED',
+      verificationDocuments: props.verificationDocuments ?? [],
+      approvalReviewHistory: props.approvalReviewHistory ?? [],
     });
   }
+
   get id(): string {
     return this.props.id;
   }
@@ -84,5 +122,21 @@ export class RecruiterProfile {
 
   get approvalStatus(): RecruiterApprovalStatus {
     return this.props.approvalStatus;
+  }
+
+  get companyRegistrationNumber(): string | undefined {
+    return this.props.companyRegistrationNumber;
+  }
+
+  get verificationStatus(): RecruiterVerificationStatus {
+    return this.props.verificationStatus ?? 'NOT_SUBMITTED';
+  }
+
+  get verificationDocuments(): RecruiterVerificationDocument[] {
+    return this.props.verificationDocuments ?? [];
+  }
+
+  get approvalReviewHistory(): RecruiterApprovalReview[] {
+    return this.props.approvalReviewHistory ?? [];
   }
 }

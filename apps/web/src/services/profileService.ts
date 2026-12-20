@@ -38,6 +38,9 @@ export interface RecruiterProfile {
   description: string;
   location: string;
   approvalStatus: RecruiterApprovalStatus;
+  companyRegistrationNumber?: string;
+  verificationStatus: RecruiterVerificationStatus;
+  verificationDocuments: RecruiterVerificationDocument[];
 }
 
 export interface RecruiterProfilePayload {
@@ -49,6 +52,7 @@ export interface RecruiterProfilePayload {
   industry: string;
   description: string;
   location: string;
+  companyRegistrationNumber?: string;
 }
 
 interface RecruiterProfileResponse {
@@ -78,6 +82,43 @@ export const updateRecruiterProfile = async (
 
   return response.data.data;
 };
+
+export const uploadRecruiterVerificationDocument = async (
+  documentType: RecruiterVerificationDocumentType,
+  file: File
+): Promise<{
+  verificationStatus: RecruiterVerificationStatus;
+  documents: RecruiterVerificationDocument[];
+}> => {
+  const formData = new FormData();
+
+  formData.append('documentType', documentType);
+  formData.append('document', file);
+
+  const response = await api.post<{
+    success: boolean;
+    message: string;
+    data: {
+      verificationStatus: RecruiterVerificationStatus;
+      documents: RecruiterVerificationDocument[];
+    };
+  }>('/recruiter-profiles/verification-documents', formData);
+
+  return response.data.data;
+};
+
+export type RecruiterVerificationStatus =
+  'NOT_SUBMITTED' | 'SUBMITTED' | 'UNDER_REVIEW' | 'ADDITIONAL_INFO_REQUIRED' | 'VERIFIED';
+
+export type RecruiterVerificationDocumentType = 'COMPANY_REGISTRATION' | 'RECRUITER_AUTHORIZATION';
+
+export interface RecruiterVerificationDocument {
+  documentType: RecruiterVerificationDocumentType;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  uploadedAt: string;
+}
 
 export interface WorkerProfile {
   id: string;

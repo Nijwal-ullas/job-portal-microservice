@@ -1,5 +1,10 @@
 import { RecruiterProfile } from '../../domain/entities/RecruiterProfile.js';
 
+import type {
+  RecruiterVerificationDocument,
+  RecruiterApprovalReview,
+} from '../../domain/entities/RecruiterProfile.js';
+
 import type { RecruiterProfileRepository } from '../../domain/repositories/RecruiterProfileRepository.js';
 
 import { RecruiterProfileModel } from '../database/RecruiterProfileModel.js';
@@ -17,6 +22,11 @@ export class MongoRecruiterProfileRepository implements RecruiterProfileReposito
       description: profile.description,
       location: profile.location,
       approvalStatus: profile.approvalStatus,
+
+      companyRegistrationNumber: profile.companyRegistrationNumber,
+      verificationStatus: profile.verificationStatus,
+      verificationDocuments: profile.verificationDocuments,
+      approvalReviewHistory: profile.approvalReviewHistory,
     });
 
     return this.toDomain(savedProfile);
@@ -51,6 +61,11 @@ export class MongoRecruiterProfileRepository implements RecruiterProfileReposito
         description: profile.description,
         location: profile.location,
         approvalStatus: profile.approvalStatus,
+
+        companyRegistrationNumber: profile.companyRegistrationNumber,
+        verificationStatus: profile.verificationStatus,
+        verificationDocuments: profile.verificationDocuments,
+        approvalReviewHistory: profile.approvalReviewHistory,
       },
       { new: true, runValidators: true }
     );
@@ -83,6 +98,30 @@ export class MongoRecruiterProfileRepository implements RecruiterProfileReposito
       description: profile.description,
       location: profile.location,
       approvalStatus: profile.approvalStatus,
+
+      companyRegistrationNumber: profile.companyRegistrationNumber,
+      verificationStatus: profile.verificationStatus ?? 'NOT_SUBMITTED',
+
+      verificationDocuments: (profile.verificationDocuments ?? []).map(
+        (document: RecruiterVerificationDocument): RecruiterVerificationDocument => ({
+          documentType: document.documentType,
+          storageKey: document.storageKey,
+          originalName: document.originalName,
+          mimeType: document.mimeType,
+          size: document.size,
+          uploadedAt: document.uploadedAt,
+        })
+      ),
+
+      approvalReviewHistory: (profile.approvalReviewHistory ?? []).map(
+        (review: RecruiterApprovalReview): RecruiterApprovalReview => ({
+          reviewedBy: review.reviewedBy,
+          previousStatus: review.previousStatus,
+          newStatus: review.newStatus,
+          reason: review.reason,
+          reviewedAt: review.reviewedAt,
+        })
+      ),
     });
   }
 }

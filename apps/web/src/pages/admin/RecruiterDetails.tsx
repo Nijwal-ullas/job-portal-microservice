@@ -19,19 +19,37 @@ import {
   RefreshCw,
   BriefcaseBusiness,
   UserRound,
+  FileText,
+  Download,
+  CalendarDays,
+  Hash,
 } from 'lucide-react';
 
-import { getAllRecruiters, updateRecruiterApproval } from '../../services/adminService';
+import {
+  getAllRecruiters,
+  updateRecruiterApproval,
+  getRecruiterVerificationDetails,
+  getRecruiterVerificationDocumentUrl,
+} from '../../services/adminService';
 
-import type { AdminRecruiter, RecruiterApprovalStatus } from '../../services/adminService';
+import type {
+  AdminRecruiter,
+  RecruiterApprovalStatus,
+  AdminRecruiterVerificationDetails,
+  RecruiterVerificationDocumentType,
+} from '../../services/adminService';
 
 function RecruiterDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
   const [recruiter, setRecruiter] = useState<AdminRecruiter | null>(null);
+  const [verification, setVerification] = useState<AdminRecruiterVerificationDetails | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  const [downloading, setDownloading] = useState<RecruiterVerificationDocumentType | null>(null);
+
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -48,22 +66,25 @@ function RecruiterDetails() {
       try {
         setError('');
 
-        const recruiters = await getAllRecruiters();
+        const [recruiters, verificationDetails] = await Promise.all([
+          getAllRecruiters(),
+          getRecruiterVerificationDetails(id),
+        ]);
+
         const selectedRecruiter = recruiters.find((item) => item.id === id);
 
+        if (!isMounted) return;
+
         if (!selectedRecruiter) {
-          if (isMounted) {
-            setError('Recruiter profile not found.');
-          }
+          setError('Recruiter profile not found.');
           return;
         }
 
-        if (isMounted) {
-          setRecruiter(selectedRecruiter);
-        }
+        setRecruiter(selectedRecruiter);
+        setVerification(verificationDetails);
       } catch {
         if (isMounted) {
-          setError('Unable to load recruiter details.');
+          setError('Unable to load recruiter verification details.');
         }
       } finally {
         if (isMounted) {
@@ -107,30 +128,90 @@ function RecruiterDetails() {
     }
   };
 
-  const getStatusStyle = (status: RecruiterApprovalStatus) => {
+  const handleDocumentDownload = async (documentType: RecruiterVerificationDocumentType) => {
+    // Open a blank tab immediately so the browser does not block the download tab.
+    const downloadWindow = window.open('', '_blank');
+
+    if (!downloadWindow) {
+      setError('Your browser blocked the download window. Please allow pop-ups and try again.');
+      return;
+    }
+
+    try {
+      setDownloading(documentType);
+      setError('');
+
+      const result = await getRecruiterVerificationDocumentUrl(recruiter!.id, documentType);
+
+      if (!result?.downloadUrl) {
+        throw new Error('Download URL was not returned.');
+      }
+
+      downloadWindow.location.href = result.downloadUrl;
+    } catch {
+      downloadWindow.close();
+      setError('Unable to download this document. Please try again.');
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  const getApprovalStyle = (status: RecruiterApprovalStatus) => {
     switch (status) {
       case 'APPROVED':
         return 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400';
-
       case 'REJECTED':
         return 'border-red-500/20 bg-red-500/10 text-red-400';
-
       default:
         return 'border-amber-500/20 bg-amber-500/10 text-amber-400';
     }
   };
 
-  const getStatusIcon = (status: RecruiterApprovalStatus) => {
+  const getApprovalIcon = (status: RecruiterApprovalStatus) => {
     switch (status) {
       case 'APPROVED':
-        return <ShieldCheck size={18} />;
-
+        return <ShieldCheck size={17} />;
       case 'REJECTED':
-        return <ShieldX size={18} />;
-
+        return <ShieldX size={17} />;
       default:
-        return <Clock size={18} />;
+        return <Clock size={17} />;
     }
+  };
+
+  const getVerificationStyle = (status?: string) => {
+    switch (status) {
+      case 'VERIFIED':
+        return 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400';
+      case 'SUBMITTED':
+      case 'UNDER_REVIEW':
+        return 'border-blue-500/20 bg-blue-500/10 text-blue-400';
+      case 'ADDITIONAL_INFO_REQUIRED':
+        return 'border-orange-500/20 bg-orange-500/10 text-orange-400';
+      default:
+        return 'border-slate-700 bg-slate-800 text-slate-400';
+    }
+  };
+
+  const formatStatus = (status?: string) => {
+    if (!status) return 'Not submitted';
+
+    return status
+      .toLowerCase()
+      .split('_')
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+  };
+
+  const formatDate = (date: string | Date) => {
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) return 'Unknown date';
+
+    return parsedDate.toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
   };
 
   if (loading) {
@@ -165,6 +246,14 @@ function RecruiterDetails() {
     );
   }
 
+  const documents = verification?.documents ?? [];
+  const companyRegistrationDocument = documents.find(
+    (document) => document.documentType === 'COMPANY_REGISTRATION'
+  );
+  const recruiterAuthorizationDocument = documents.find(
+    (document) => document.documentType === 'RECRUITER_AUTHORIZATION'
+  );
+
   return (
     <div className="space-y-7 text-slate-200">
       <button
@@ -177,8 +266,8 @@ function RecruiterDetails() {
       </button>
 
       {error && (
-        <div className="flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">
-          <AlertCircle size={18} />
+        <div className="flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">
+          <AlertCircle size={18} className="mt-0.5 shrink-0" />
           {error}
         </div>
       )}
@@ -212,17 +301,22 @@ function RecruiterDetails() {
                 {recruiter.industry || 'Industry not specified'}
               </p>
 
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <span
-                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${getStatusStyle(recruiter.approvalStatus)}`}
-                >
-                  {getStatusIcon(recruiter.approvalStatus)}
-                  {recruiter.approvalStatus}
-                </span>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <StatusBadge
+                  label={`Approval: ${formatStatus(recruiter.approvalStatus)}`}
+                  className={getApprovalStyle(recruiter.approvalStatus)}
+                  icon={getApprovalIcon(recruiter.approvalStatus)}
+                />
 
-                <span className="rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-400">
-                  Recruiter account
-                </span>
+                <StatusBadge
+                  label={`Company: ${formatStatus(
+                    verification?.verificationStatus ?? recruiter.verificationStatus
+                  )}`}
+                  className={getVerificationStyle(
+                    verification?.verificationStatus ?? recruiter.verificationStatus
+                  )}
+                  icon={<ShieldCheck size={16} />}
+                />
               </div>
             </div>
           </div>
@@ -261,7 +355,6 @@ function RecruiterDetails() {
             <div className="rounded-xl bg-blue-500/10 p-2.5 text-blue-400">
               <Building2 size={20} />
             </div>
-
             <div>
               <h2 className="font-semibold text-white">Company Information</h2>
               <p className="mt-1 text-xs text-slate-500">Registered company details</p>
@@ -274,17 +367,18 @@ function RecruiterDetails() {
               label="Company Name"
               value={recruiter.companyName}
             />
-
             <InfoRow icon={<Building2 size={18} />} label="Industry" value={recruiter.industry} />
-
             <InfoRow icon={<MapPin size={18} />} label="Location" value={recruiter.location} />
-
             <InfoRow icon={<Globe size={18} />} label="Website" value={recruiter.website} isLink />
+            <InfoRow
+              icon={<Hash size={18} />}
+              label="Company Registration Number"
+              value={verification?.companyRegistrationNumber ?? recruiter.companyRegistrationNumber}
+            />
           </div>
 
           <div className="mt-7 border-t border-slate-800 pt-5">
             <p className="mb-3 text-sm font-semibold text-white">Company Description</p>
-
             <p className="whitespace-pre-wrap text-sm leading-7 text-slate-400">
               {recruiter.description || 'No company description provided.'}
             </p>
@@ -296,7 +390,6 @@ function RecruiterDetails() {
             <div className="rounded-xl bg-purple-500/10 p-2.5 text-purple-400">
               <UserRound size={20} />
             </div>
-
             <div>
               <h2 className="font-semibold text-white">Recruiter Information</h2>
               <p className="mt-1 text-xs text-slate-500">Contact and account information</p>
@@ -309,36 +402,120 @@ function RecruiterDetails() {
               label="Recruiter Name"
               value={recruiter.recruiterName}
             />
-
             <InfoRow
               icon={<Mail size={18} />}
               label="Company Email"
               value={recruiter.companyEmail}
               isLink
             />
-
             <InfoRow icon={<Phone size={18} />} label="Phone Number" value={recruiter.phone} />
-
             <InfoRow
               icon={<ShieldCheck size={18} />}
-              label="Verification Status"
-              value={recruiter.approvalStatus}
+              label="Admin Approval"
+              value={formatStatus(recruiter.approvalStatus)}
+            />
+            <InfoRow
+              icon={<ShieldCheck size={18} />}
+              label="Company Verification"
+              value={formatStatus(verification?.verificationStatus ?? recruiter.verificationStatus)}
             />
           </div>
         </section>
       </div>
 
+      <section className="rounded-2xl border border-slate-800 bg-[#111c32] p-6 sm:p-7">
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-amber-500/10 p-2.5 text-amber-400">
+              <FileText size={20} />
+            </div>
+            <div>
+              <h2 className="font-semibold text-white">Verification Documents</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Review the evidence submitted by this recruiter.
+              </p>
+            </div>
+          </div>
+
+          <span
+            className={`inline-flex w-fit items-center rounded-full border px-3 py-1.5 text-xs font-semibold ${getVerificationStyle(
+              verification?.verificationStatus
+            )}`}
+          >
+            {formatStatus(verification?.verificationStatus)}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <DocumentCard
+            title="Company Registration Document"
+            description="Evidence that the company is legally registered."
+            document={companyRegistrationDocument}
+            downloading={downloading === 'COMPANY_REGISTRATION'}
+            onDownload={() => void handleDocumentDownload('COMPANY_REGISTRATION')}
+          />
+
+          <DocumentCard
+            title="Recruiter Authorization Document"
+            description="Evidence that this person is authorized to recruit for the company."
+            document={recruiterAuthorizationDocument}
+            downloading={downloading === 'RECRUITER_AUTHORIZATION'}
+            onDownload={() => void handleDocumentDownload('RECRUITER_AUTHORIZATION')}
+          />
+        </div>
+
+        <p className="mt-5 text-xs leading-6 text-slate-500">
+          Documents are supporting evidence for manual review. Their presence does not automatically
+          establish that a company or recruiter is genuine.
+        </p>
+      </section>
+
+      {verification?.approvalReviewHistory && verification.approvalReviewHistory.length > 0 && (
+        <section className="rounded-2xl border border-slate-800 bg-[#111c32] p-6">
+          <div className="mb-5 flex items-center gap-3">
+            <div className="rounded-xl bg-slate-700/50 p-2.5 text-slate-300">
+              <CalendarDays size={20} />
+            </div>
+            <div>
+              <h2 className="font-semibold text-white">Approval History</h2>
+              <p className="mt-1 text-xs text-slate-500">Previous admin approval decisions.</p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {verification.approvalReviewHistory.map((review, index) => (
+              <div
+                key={`${review.reviewedAt}-${index}`}
+                className="rounded-xl border border-slate-800 bg-slate-900/40 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-white">
+                    {formatStatus(review.previousStatus)} → {formatStatus(review.newStatus)}
+                  </p>
+                  <p className="text-xs text-slate-500">{formatDate(review.reviewedAt)}</p>
+                </div>
+
+                <p className="mt-2 text-xs text-slate-400">Reviewed by: {review.reviewedBy}</p>
+
+                {review.reason && (
+                  <p className="mt-2 text-sm leading-6 text-slate-300">{review.reason}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-6">
         <div className="flex items-start gap-3">
           <ShieldCheck size={22} className="mt-0.5 shrink-0 text-blue-400" />
-
           <div>
-            <h3 className="font-semibold text-blue-300">Recruiter Verification Policy</h3>
-
+            <h3 className="font-semibold text-blue-300">Admin Review Guidance</h3>
             <p className="mt-2 text-sm leading-7 text-slate-400">
-              Recruiters must be approved by an administrator before publishing jobs on the
-              platform. Review their company information and contact details before changing their
-              verification status.
+              Admin approval controls whether a recruiter can publish jobs. Company verification is
+              a separate evidence-review process. Check the submitted documents and company
+              information before making a decision. Do not treat uploaded documents alone as proof
+              of authenticity.
             </p>
           </div>
         </div>
@@ -356,6 +533,104 @@ function RecruiterDetails() {
       </div>
     </div>
   );
+}
+
+interface StatusBadgeProps {
+  label: string;
+  className: string;
+  icon: ReactNode;
+}
+
+function StatusBadge({ label, className, icon }: StatusBadgeProps) {
+  return (
+    <span
+      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${className}`}
+    >
+      {icon}
+      {label}
+    </span>
+  );
+}
+
+interface DocumentCardProps {
+  title: string;
+  description: string;
+  document?: {
+    originalName: string;
+    mimeType: string;
+    size: number;
+    uploadedAt: string | Date;
+  };
+  downloading: boolean;
+  onDownload: () => void;
+}
+
+function DocumentCard({
+  title,
+  description,
+  document,
+  downloading,
+  onDownload,
+}: DocumentCardProps) {
+  return (
+    <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+      <div className="flex items-start gap-3">
+        <div className="rounded-lg bg-red-500/10 p-2.5 text-red-400">
+          <FileText size={21} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold text-white">{title}</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-500">{description}</p>
+        </div>
+      </div>
+
+      {document ? (
+        <>
+          <div className="mt-5 space-y-2 rounded-lg border border-slate-800 bg-[#111c32] p-3">
+            <p className="break-all text-sm font-medium text-slate-200">{document.originalName}</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+              <span>{formatBytes(document.size)}</span>
+              <span>Uploaded {formatUploadedDate(document.uploadedAt)}</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onDownload}
+            disabled={downloading}
+            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-4 py-2.5 text-sm font-semibold text-blue-300 transition hover:bg-blue-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+            {downloading ? 'Preparing download...' : 'Download PDF'}
+          </button>
+        </>
+      ) : (
+        <div className="mt-5 rounded-lg border border-dashed border-slate-700 p-5 text-center">
+          <FileText size={24} className="mx-auto text-slate-600" />
+          <p className="mt-2 text-sm font-medium text-slate-400">Document not uploaded</p>
+          <p className="mt-1 text-xs text-slate-600">
+            The recruiter has not submitted this document yet.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatUploadedDate(date: string | Date) {
+  const parsedDate = new Date(date);
+  if (Number.isNaN(parsedDate.getTime())) return 'Unknown date';
+
+  return parsedDate.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 interface InfoRowProps {
@@ -381,7 +656,6 @@ function InfoRow({ icon, label, value, isLink = false }: InfoRowProps) {
   return (
     <div className="flex items-start gap-3">
       <div className="mt-0.5 text-slate-500">{icon}</div>
-
       <div className="min-w-0 flex-1">
         <p className="text-xs text-slate-500">{label}</p>
 

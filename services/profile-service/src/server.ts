@@ -5,6 +5,7 @@ import { connectDatabase } from './infrastructure/database/connection.js';
 import { MongoWorkerProfileRepository } from './infrastructure/repositories/MongoWorkerProfileRepository.js';
 import { MongoRecruiterProfileRepository } from './infrastructure/repositories/MongoRecruiterProfileRepository.js';
 import { CloudinaryResumeStorage } from './infrastructure/storage/CloudinaryResumeStorage.js';
+import { CloudinaryRecruiterDocumentStorage } from './infrastructure/storage/CloudinaryRecruiterDocumentStorage.js';
 
 import { CreateWorkerProfile } from './application/use-cases/CreateWorkerProfile.js';
 import { GetWorkerProfile } from './application/use-cases/GetWorkerProfile.js';
@@ -16,6 +17,9 @@ import { GetPublicRecruiterProfile } from './application/use-cases/GetPublicRecr
 import { UploadWorkerResume } from './application/use-cases/UploadWorkerResume.js';
 import { GetAllRecruiterProfiles } from './application/use-cases/GetAllRecruiterProfiles.js';
 import { UpdateRecruiterApprovalStatus } from './application/use-cases/UpdateRecruiterApprovalStatus.js';
+import { UploadRecruiterVerificationDocument } from './application/use-cases/UploadRecruiterVerificationDocument.js';
+import { GetRecruiterVerificationDetails } from './application/use-cases/GetRecruiterVerificationDetails.js';
+import { GetRecruiterVerificationDocumentUrl } from './application/use-cases/GetRecruiterVerificationDocumentUrl.js';
 
 import { WorkerProfileController } from './presentation/controllers/WorkerProfileController.js';
 import { RecruiterProfileController } from './presentation/controllers/RecruiterProfileController.js';
@@ -55,6 +59,13 @@ app.use('/worker-profiles', createWorkerProfileRoutes(workerProfileController, a
 
 const recruiterProfileRepository = new MongoRecruiterProfileRepository();
 
+const recruiterDocumentStorage = new CloudinaryRecruiterDocumentStorage();
+
+const uploadRecruiterVerificationDocument = new UploadRecruiterVerificationDocument(
+  recruiterProfileRepository,
+  recruiterDocumentStorage
+);
+
 const createRecruiterProfile = new CreateRecruiterProfile(recruiterProfileRepository);
 
 const getRecruiterProfile = new GetRecruiterProfile(recruiterProfileRepository);
@@ -67,7 +78,8 @@ const recruiterProfileController = new RecruiterProfileController(
   createRecruiterProfile,
   getRecruiterProfile,
   updateRecruiterProfile,
-  getPublicRecruiterProfile
+  getPublicRecruiterProfile,
+  uploadRecruiterVerificationDocument
 );
 
 app.use(
@@ -79,10 +91,21 @@ const getAllRecruiterProfiles = new GetAllRecruiterProfiles(recruiterProfileRepo
 
 const updateRecruiterApprovalStatus = new UpdateRecruiterApprovalStatus(recruiterProfileRepository);
 
+const getRecruiterVerificationDetails = new GetRecruiterVerificationDetails(
+  recruiterProfileRepository
+);
+
+const getRecruiterVerificationDocumentUrl = new GetRecruiterVerificationDocumentUrl(
+  recruiterProfileRepository,
+  recruiterDocumentStorage
+);
+
 const adminProfileController = new AdminProfileController(
   getAllRecruiterProfiles,
   updateRecruiterApprovalStatus,
-  getWorkerProfile
+  getWorkerProfile,
+  getRecruiterVerificationDetails,
+  getRecruiterVerificationDocumentUrl
 );
 
 app.use('/admin', createAdminProfileRoutes(adminProfileController, authenticate));

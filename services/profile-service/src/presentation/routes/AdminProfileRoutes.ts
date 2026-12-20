@@ -25,5 +25,19 @@ export const createAdminProfileRoutes = (
     controller.getWorkerProfileByUserId
   );
 
+  router.get(
+    '/recruiters/:id/verification',
+    authenticate,
+    authorizeRole('ADMIN'),
+    controller.getRecruiterVerificationDetailsById
+  );
+
+  router.get(
+    '/recruiters/:id/verification/documents/:documentType/download',
+    authenticate,
+    authorizeRole('ADMIN'),
+    controller.getRecruiterVerificationDocumentUrlById
+  );
+
   return router;
 };

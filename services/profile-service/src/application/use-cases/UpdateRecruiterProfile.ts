@@ -1,4 +1,5 @@
 import { RecruiterProfile } from '../../domain/entities/RecruiterProfile.js';
+
 import type { RecruiterProfileRepository } from '../../domain/repositories/RecruiterProfileRepository.js';
 
 interface UpdateRecruiterProfileInput {
@@ -26,6 +27,7 @@ export class UpdateRecruiterProfile {
     const updatedProfile = RecruiterProfile.create({
       id: existingProfile.id,
       userId: existingProfile.userId,
+
       companyName: input.companyName ?? existingProfile.companyName,
       recruiterName: input.recruiterName ?? existingProfile.recruiterName,
       companyEmail: input.companyEmail ?? existingProfile.companyEmail,
@@ -34,7 +36,13 @@ export class UpdateRecruiterProfile {
       industry: input.industry ?? existingProfile.industry,
       description: input.description ?? existingProfile.description,
       location: input.location ?? existingProfile.location,
+
       approvalStatus: existingProfile.approvalStatus,
+
+      companyRegistrationNumber: existingProfile.companyRegistrationNumber,
+      verificationStatus: existingProfile.verificationStatus,
+      verificationDocuments: existingProfile.verificationDocuments,
+      approvalReviewHistory: existingProfile.approvalReviewHistory,
     });
 
     return this.recruiterProfileRepository.update(updatedProfile);
