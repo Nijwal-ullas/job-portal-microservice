@@ -5,6 +5,13 @@ import type {
   ResumeAnalyzer,
 } from '../../application/interfaces/ResumeAnalyzer.js';
 
+type ExtractedSections = {
+  experience: string[];
+  education: string[];
+  projects: string[];
+  certifications: string[];
+};
+
 export class GeminiResumeAnalyzer implements ResumeAnalyzer {
   private readonly ai: GoogleGenAI;
   private readonly model: string;
@@ -22,15 +29,12 @@ export class GeminiResumeAnalyzer implements ResumeAnalyzer {
 
   async analyze(resumeText: string): Promise<ResumeAnalysis> {
     const prompt = `
-You are an expert Applicant Tracking System (ATS) resume analyzer.
+You are an expert ATS resume parser and information extraction system.
 
-Analyze the following resume and return ONLY valid JSON.
+Extract ALL information explicitly present in the resume.
+Never omit information because dates, employers, or institutions are missing.
 
-Extract information accurately. Do not invent information.
-If information is unavailable, use null for candidateName, email and phone,
-and an empty string or empty array for other fields.
-
-Return this exact JSON structure:
+Return ONLY valid JSON using this exact structure:
 
 {
   "candidateName": null,
@@ -48,13 +52,56 @@ Return this exact JSON structure:
   "improvementSuggestions": []
 }
 
-Rules:
-- Identify technical and soft skills separately where possible.
-- Summarize work experience without inventing dates or responsibilities.
-- Identify actual projects mentioned in the resume.
-- Highlight missing or unclear information.
-- Give practical suggestions to improve the resume.
-- Do not generate an ATS score. Our backend calculates that separately.
+EXTRACTION RULES:
+
+CONTACT:
+- Extract actual email and phone numbers.
+- Never invent contact information.
+- Use null if genuinely unavailable.
+
+SUMMARY:
+- Preserve the complete professional summary.
+
+SKILLS:
+- Extract all technical and soft skills.
+- Remove duplicates.
+
+EXPERIENCE:
+- Include employment, freelance, internships, project-based work,
+  and practical development experience.
+- Preserve titles, responsibilities and durations.
+- Missing company names or dates must not result in an empty array.
+
+EDUCATION:
+- Extract all degrees, diplomas and qualifications.
+- Include institution and dates when available.
+- A diploma is valid education.
+
+PROJECTS:
+- Extract every project.
+- Preserve project names, descriptions, technologies and responsibilities.
+- Include personal and academic projects.
+
+CERTIFICATIONS:
+- Extract only explicitly mentioned certifications.
+
+STRENGTHS:
+- Extract strengths supported by the resume.
+
+WEAKNESSES:
+- Identify genuine limitations without assuming missing dates
+  or company names mean a lack of experience.
+
+MISSING INFORMATION:
+- Mention only genuinely unavailable information.
+
+ACCURACY:
+- Never invent information.
+- Preserve meaningful details.
+- Use informative strings for array entries.
+- Do not return empty arrays when corresponding information exists.
+
+Review the complete resume before returning the JSON.
 
 RESUME:
 ${resumeText}
@@ -82,7 +129,127 @@ ${resumeText}
       throw new Error('Gemini returned invalid JSON');
     }
 
-    return this.validateAnalysis(result);
+    const analysis = this.validateAnalysis(result);
+    const extractedSections = this.extractResumeSections(resumeText);
+
+    const completedAnalysis: ResumeAnalysis = {
+      ...analysis,
+
+      email: analysis.email ?? this.extractEmail(resumeText),
+      phone: analysis.phone ?? this.extractPhone(resumeText),
+
+      experience: this.mergeSections(analysis.experience, extractedSections.experience),
+
+      education: this.mergeSections(analysis.education, extractedSections.education),
+
+      projects: this.mergeSections(analysis.projects, extractedSections.projects),
+
+      certifications: this.mergeSections(analysis.certifications, extractedSections.certifications),
+    };
+
+    return completedAnalysis;
+  }
+
+  private extractResumeSections(resumeText: string): ExtractedSections {
+    const lines = resumeText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    const sections: ExtractedSections = {
+      experience: [],
+      education: [],
+      projects: [],
+      certifications: [],
+    };
+
+    const headingMap: Record<string, keyof ExtractedSections> = {
+      EXPERIENCE: 'experience',
+      'WORK EXPERIENCE': 'experience',
+      'PROFESSIONAL EXPERIENCE': 'experience',
+
+      EDUCATION: 'education',
+      QUALIFICATIONS: 'education',
+      'EDUCATIONAL QUALIFICATIONS': 'education',
+
+      PROJECT: 'projects',
+      PROJECTS: 'projects',
+      'SELECTED PROJECT': 'projects',
+      'SELECTED PROJECTS': 'projects',
+      'PERSONAL PROJECTS': 'projects',
+      'ACADEMIC PROJECTS': 'projects',
+
+      CERTIFICATION: 'certifications',
+      CERTIFICATIONS: 'certifications',
+      'LICENSES AND CERTIFICATIONS': 'certifications',
+    };
+
+    const knownHeadings = new Set([
+      ...Object.keys(headingMap),
+      'PROFESSIONAL SUMMARY',
+      'SUMMARY',
+      'PROFILE',
+      'TECHNICAL SKILLS',
+      'SKILLS',
+      'PROFESSIONAL STRENGTHS',
+      'STRENGTHS',
+      'CAREER OBJECTIVE',
+      'OBJECTIVE',
+      'CONTACT INFORMATION',
+      'PERSONAL DETAILS',
+      'ACHIEVEMENTS',
+      'LANGUAGES',
+      'INTERESTS',
+      'DECLARATION',
+    ]);
+
+    let currentSection: keyof ExtractedSections | null = null;
+
+    for (const line of lines) {
+      const normalized = line.replace(/[:\s]+$/, '').toUpperCase();
+
+      if (knownHeadings.has(normalized)) {
+        currentSection = headingMap[normalized] ?? null;
+        continue;
+      }
+
+      if (currentSection) {
+        sections[currentSection].push(line);
+      }
+    }
+
+    return {
+      experience: this.cleanSection(sections.experience),
+      education: this.cleanSection(sections.education),
+      projects: this.cleanSection(sections.projects),
+      certifications: this.cleanSection(sections.certifications),
+    };
+  }
+
+  private cleanSection(lines: string[]): string[] {
+    const content = lines.join('\n').trim();
+
+    return content ? [content] : [];
+  }
+
+  private mergeSections(aiResults: string[], extractedResults: string[]): string[] {
+    if (aiResults.length > 0) {
+      return aiResults;
+    }
+
+    return extractedResults;
+  }
+
+  private extractEmail(resumeText: string): string | null {
+    const match = resumeText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+
+    return match?.[0] ?? null;
+  }
+
+  private extractPhone(resumeText: string): string | null {
+    const match = resumeText.match(/(?:\+?\d{1,3}[\s-]?)?(?:\d[\s-]?){9,12}\d/);
+
+    return match?.[0]?.trim() ?? null;
   }
 
   private validateAnalysis(value: unknown): ResumeAnalysis {

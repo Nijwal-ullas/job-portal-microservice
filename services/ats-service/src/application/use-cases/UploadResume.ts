@@ -23,7 +23,6 @@ export class UploadResume {
     const extractedText = await this.resumeParser.extractText(input.buffer, input.mimeType);
 
     const analysis = await this.resumeAnalyzer.analyze(extractedText);
-
     const atsScore = this.calculateAtsScore.execute(analysis);
 
     const resume = new Resume({

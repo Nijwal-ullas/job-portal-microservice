@@ -21,12 +21,41 @@ export class ResumeParser {
         const page = await pdfDocument.getPage(pageNumber);
         const content = await page.getTextContent();
 
-        const pageText = content.items.map((item) => ('str' in item ? item.str : '')).join(' ');
+        const pageItems = content.items
+          .filter((item) => 'str' in item)
+          .map((item) => ({
+            text: item.str.trim(),
+            x: item.transform[4],
+            y: item.transform[5],
+          }))
+          .filter((item) => item.text.length > 0);
 
-        pages.push(pageText);
+        const lines: string[] = [];
+        let currentLine = '';
+        let previousY: number | null = null;
+
+        for (const item of pageItems) {
+          if (previousY !== null && Math.abs(item.y - previousY) > 3) {
+            if (currentLine.trim()) {
+              lines.push(currentLine.trim());
+            }
+
+            currentLine = item.text;
+          } else {
+            currentLine += `${currentLine ? ' ' : ''}${item.text}`;
+          }
+
+          previousY = item.y;
+        }
+
+        if (currentLine.trim()) {
+          lines.push(currentLine.trim());
+        }
+
+        pages.push(lines.join('\n'));
       }
 
-      extractedText = pages.join(' ');
+      extractedText = pages.join('\n\n');
     } else if (
       mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     ) {
@@ -40,7 +69,11 @@ export class ResumeParser {
       throw new Error('Only PDF and DOCX files are supported');
     }
 
-    const cleanedText = extractedText.replace(/\s+/g, ' ').trim();
+    const cleanedText = extractedText
+      .replace(/\r\n/g, '\n')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
 
     if (cleanedText.length < 50) {
       throw new Error('Unable to extract enough text. Please upload a readable resume.');
