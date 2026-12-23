@@ -128,7 +128,10 @@ function Login() {
       navigate(destination, { replace: true });
     } catch (error: unknown) {
       if (axios.isAxiosError(error)) {
-        setError(error.response?.data?.message || 'Invalid email or password');
+        setError(
+          error.response?.data?.message ||
+            (error.response ? `Server error (${error.response.status})` : 'Cannot reach the server')
+        );
       } else {
         setError('Something went wrong. Please try again.');
       }
