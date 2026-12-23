@@ -8,19 +8,11 @@ export class UploadWorkerResume {
     private readonly resumeStorage: ResumeStorage
   ) {}
 
-  async execute(input: {
-    userId: string;
-    fileBuffer: Buffer;
-    atsResumeId: string;
-  }): Promise<WorkerProfile> {
+  async execute(input: { userId: string; fileBuffer: Buffer }): Promise<WorkerProfile> {
     const existingProfile = await this.workerProfileRepository.findByUserId(input.userId);
 
     if (!existingProfile) {
       throw new Error('Please create your worker profile first');
-    }
-
-    if (!input.atsResumeId?.trim()) {
-      throw new Error('ATS resume ID is required');
     }
 
     const resumeUrl = await this.resumeStorage.upload(input.fileBuffer, input.userId);
@@ -35,7 +27,6 @@ export class UploadWorkerResume {
       location: existingProfile.location,
       bio: existingProfile.bio,
       resumeUrl,
-      atsResumeId: input.atsResumeId,
     });
 
     return this.workerProfileRepository.update(updatedProfile);

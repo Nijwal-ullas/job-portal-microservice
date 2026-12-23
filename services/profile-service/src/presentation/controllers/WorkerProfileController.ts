@@ -112,20 +112,9 @@ export class WorkerProfileController {
         return;
       }
 
-      const atsResumeId = req.body.atsResumeId;
-
-      if (typeof atsResumeId !== 'string' || !atsResumeId.trim()) {
-        res.status(400).json({
-          success: false,
-          message: 'ATS resume ID is required',
-        });
-        return;
-      }
-
       const profile = await this.uploadWorkerResume.execute({
         userId,
         fileBuffer: req.file.buffer,
-        atsResumeId,
       });
 
       res.status(200).json({

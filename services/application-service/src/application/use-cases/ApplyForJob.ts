@@ -19,7 +19,7 @@ interface ApplyForJobInput {
   jobId: string;
   workerId: string;
   resumeUrl: string;
-  atsResumeId: string;
+  atsResumeId?: string;
   coverLetter?: string;
 }
 
@@ -30,8 +30,8 @@ export class ApplyForJob {
   ) {}
 
   async execute(input: ApplyForJobInput): Promise<Application> {
-    if (!input.atsResumeId?.trim()) {
-      throw new Error('Please upload your resume again before applying');
+    if (!input.resumeUrl?.trim()) {
+      throw new Error('Please upload your resume before applying');
     }
 
     const job = await this.jobServiceClient.getJobById(input.jobId);
@@ -62,8 +62,8 @@ export class ApplyForJob {
       jobId: input.jobId,
       workerId: input.workerId,
       recruiterId: job.recruiterId,
-      resumeUrl: input.resumeUrl,
-      atsResumeId: input.atsResumeId,
+      resumeUrl: input.resumeUrl.trim(),
+      atsResumeId: input.atsResumeId?.trim() || undefined,
       coverLetter: input.coverLetter,
       status: 'PENDING',
     });

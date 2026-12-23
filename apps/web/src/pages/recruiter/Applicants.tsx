@@ -23,12 +23,7 @@ import {
   type RecruiterApplicationStatus,
 } from '../../services/applicationService';
 
-import {
-  getRecruiterResumeByApplication,
-  getRecruiterJobMatch,
-  type ResumeRecord,
-  type JobMatchAnalysis,
-} from '../../services/atsService';
+import { getRecruiterJobMatch, type JobMatchAnalysis } from '../../services/atsService';
 
 import {
   getRecruiterInterviewReport,
@@ -46,7 +41,6 @@ import RecruiterLayout from '../../layouts/RecruiterLayout';
 interface ApplicantWithProfile {
   application: RecruiterApplication;
   profile: WorkerProfile | null;
-  atsResume: ResumeRecord | null;
   jobMatch: JobMatchAnalysis | null;
   interviewReport: RecruiterInterviewReport | null;
 }
@@ -84,9 +78,7 @@ const getStatusLabel = (status: RecruiterApplicationStatus) => {
 
 const getCandidateName = (item: ApplicantWithProfile) => {
   return (
-    item.atsResume?.analysis?.candidateName?.trim() ||
-    item.profile?.professionalTitle ||
-    `Candidate ${item.application.workerId.slice(0, 8)}`
+    item.profile?.professionalTitle?.trim() || `Candidate ${item.application.workerId.slice(0, 8)}`
   );
 };
 
@@ -107,19 +99,16 @@ const Applicants = () => {
   const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [bulkUpdatingJobId, setBulkUpdatingJobId] = useState<string | null>(null);
+
   const [bulkRejectConfirmation, setBulkRejectConfirmation] = useState<{
     jobId: string;
     applicantCount: number;
   } | null>(null);
 
   const [jobSearchTerms, setJobSearchTerms] = useState<Record<string, string>>({});
-
   const [jobStatusFilters, setJobStatusFilters] = useState<Record<string, StatusFilter>>({});
-
   const [expandedJobs, setExpandedJobs] = useState<string[]>([]);
-
   const [selectedApplicant, setSelectedApplicant] = useState<ApplicantWithProfile | null>(null);
-
   const [evaluatingApplicationId, setEvaluatingApplicationId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -149,32 +138,20 @@ const Applicants = () => {
 
         const applicants = await Promise.all(
           applications.map(async (application) => {
-            const [profileResult, atsResult, matchResult, interviewResult] =
-              await Promise.allSettled([
-                getWorkerProfileByUserId(application.workerId),
+            const [profileResult, matchResult, interviewResult] = await Promise.allSettled([
+              getWorkerProfileByUserId(application.workerId),
 
-                application.atsResumeId
-                  ? getRecruiterResumeByApplication(application.id, application.atsResumeId)
-                  : Promise.resolve(null),
+              application.atsResumeId
+                ? getRecruiterJobMatch(application.id)
+                : Promise.resolve(null),
 
-                application.atsResumeId
-                  ? getRecruiterJobMatch(application.id)
-                  : Promise.resolve(null),
-
-                getRecruiterInterviewReport(application.id),
-              ]);
+              getRecruiterInterviewReport(application.id),
+            ]);
 
             if (profileResult.status === 'rejected') {
               console.error(
                 `Failed to load profile for ${application.workerId}:`,
                 profileResult.reason
-              );
-            }
-
-            if (atsResult.status === 'rejected') {
-              console.error(
-                `Failed to load ATS report for application ${application.id}:`,
-                atsResult.reason
               );
             }
 
@@ -195,7 +172,6 @@ const Applicants = () => {
             return {
               application,
               profile: profileResult.status === 'fulfilled' ? profileResult.value : null,
-              atsResume: atsResult.status === 'fulfilled' ? atsResult.value : null,
               jobMatch: matchResult.status === 'fulfilled' ? matchResult.value : null,
               interviewReport:
                 interviewResult.status === 'fulfilled' ? interviewResult.value : null,
@@ -254,7 +230,6 @@ const Applicants = () => {
       );
 
       setSelectedApplicant(applicant);
-
       setSearchParams({}, { replace: true });
     };
 
@@ -358,9 +333,7 @@ const Applicants = () => {
         item.application.status !== 'WITHDRAWN'
     );
 
-    if (applicantsToReject.length === 0) {
-      return;
-    }
+    if (applicantsToReject.length === 0) return;
 
     setBulkRejectConfirmation({
       jobId,
@@ -660,8 +633,7 @@ const Applicants = () => {
                             </h4>
 
                             <p className="mt-1 text-xs text-slate-500">
-                              Sorted by highest Job Match score. Resume ATS scores are shown
-                              separately.
+                              Sorted by highest Job Match score.
                             </p>
                           </div>
 
@@ -733,12 +705,11 @@ const Applicants = () => {
                           )}
 
                           {visibleApplicants.map((item) => {
-                            const { application, profile, atsResume, jobMatch, interviewReport } =
-                              item;
+                            const { application, profile, jobMatch, interviewReport } = item;
 
                             const candidateName = getCandidateName(item);
                             const matchPercentage = jobMatch?.matchPercentage;
-                            const resumeScore = atsResume?.atsScore?.totalScore;
+
                             const interviewScore =
                               interviewReport?.status === 'EVALUATED'
                                 ? interviewReport.totalScore
@@ -781,22 +752,6 @@ const Applicants = () => {
                                   </div>
 
                                   <div className="flex flex-wrap items-center gap-3">
-                                    <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-2 text-center">
-                                      <p className="text-[11px] font-medium uppercase tracking-wide text-blue-600">
-                                        Resume ATS
-                                      </p>
-
-                                      {typeof resumeScore === 'number' ? (
-                                        <p className="mt-0.5 text-2xl font-bold text-blue-700">
-                                          {Math.round(resumeScore)}%
-                                        </p>
-                                      ) : (
-                                        <p className="mt-1 text-xs font-semibold text-slate-500">
-                                          Unavailable
-                                        </p>
-                                      )}
-                                    </div>
-
                                     <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-2 text-center">
                                       <p className="text-[11px] font-medium uppercase tracking-wide text-indigo-600">
                                         Job Match
@@ -876,6 +831,7 @@ const Applicants = () => {
                                         <ExternalLink size={14} />
                                       </a>
                                     )}
+
                                     <button
                                       type="button"
                                       onClick={() => void handleMessageCandidate(application.id)}
@@ -887,6 +843,7 @@ const Applicants = () => {
                                       ) : (
                                         <MessageCircle size={15} />
                                       )}
+
                                       {openingConversationId === application.id
                                         ? 'Opening...'
                                         : 'Message Candidate'}
@@ -946,6 +903,7 @@ const Applicants = () => {
           </section>
         </div>
       </div>
+
       {selectedApplicant && (
         <div
           className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4"
@@ -1063,55 +1021,11 @@ const Applicants = () => {
                   </div>
                 )}
 
-                <section className="rounded-xl border border-blue-100 bg-blue-50/50 p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h3 className="font-semibold text-slate-900">Resume ATS Analysis</h3>
-                      <p className="mt-1 text-xs text-slate-500">Overall resume quality score</p>
-                    </div>
-
-                    <p className="text-2xl font-bold text-blue-700">
-                      {typeof selectedApplicant.atsResume?.atsScore?.totalScore === 'number'
-                        ? `${Math.round(selectedApplicant.atsResume.atsScore.totalScore)}%`
-                        : 'N/A'}
-                    </p>
-                  </div>
-
-                  {selectedApplicant.atsResume?.atsScore?.breakdown ? (
-                    <div className="mt-4 space-y-3">
-                      {Object.entries(selectedApplicant.atsResume.atsScore.breakdown).map(
-                        ([key, value]) => (
-                          <div key={key}>
-                            <div className="mb-1 flex justify-between text-xs">
-                              <span className="font-medium capitalize text-slate-600">
-                                {key.replace(/([A-Z])/g, ' $1')}
-                              </span>
-                              <span className="font-semibold text-slate-800">{value}%</span>
-                            </div>
-
-                            <div className="h-1.5 overflow-hidden rounded-full bg-blue-100">
-                              <div
-                                className="h-full rounded-full bg-blue-600"
-                                style={{
-                                  width: `${Math.max(0, Math.min(100, value))}%`,
-                                }}
-                              />
-                            </div>
-                          </div>
-                        )
-                      )}
-                    </div>
-                  ) : (
-                    <p className="mt-3 text-sm text-slate-500">
-                      Resume ATS scoring is not available for this resume.
-                    </p>
-                  )}
-                </section>
-
                 <section className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <h3 className="font-semibold text-slate-900">Job Match Analysis</h3>
+
                       <p className="mt-1 text-xs text-slate-500">
                         Resume relevance to this specific job
                       </p>
@@ -1229,11 +1143,13 @@ const Applicants = () => {
                     </p>
                   )}
                 </section>
+
                 {/* AI Interview Evaluation */}
                 <section className="rounded-xl border border-purple-100 bg-purple-50/40 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="font-semibold text-slate-900">AI Interview Evaluation</h3>
+
                       <p className="mt-1 text-xs text-slate-500">
                         Candidate interview performance and question-wise feedback
                       </p>
@@ -1243,6 +1159,7 @@ const Applicants = () => {
                       <p className="text-xs font-medium uppercase tracking-wide text-purple-600">
                         Interview Score
                       </p>
+
                       <p className="text-2xl font-bold text-purple-700">
                         {selectedApplicant.interviewReport?.status === 'EVALUATED' &&
                         typeof selectedApplicant.interviewReport.totalScore === 'number'
@@ -1276,6 +1193,7 @@ const Applicants = () => {
                       <p className="text-sm text-slate-600">
                         The candidate submitted the interview. Evaluation is pending.
                       </p>
+
                       <button
                         type="button"
                         onClick={() =>
@@ -1294,6 +1212,7 @@ const Applicants = () => {
                     <div className="mt-5 space-y-5">
                       <div>
                         <h4 className="text-sm font-semibold text-slate-900">Overall Evaluation</h4>
+
                         <p className="mt-2 text-sm leading-6 text-slate-600">
                           {selectedApplicant.interviewReport.evaluation.summary}
                         </p>
@@ -1303,6 +1222,7 @@ const Applicants = () => {
                         <h4 className="text-sm font-semibold text-slate-900">
                           Question-wise Evaluation
                         </h4>
+
                         <div className="mt-3 space-y-4">
                           {selectedApplicant.interviewReport.evaluation.questionEvaluations.map(
                             (question) => {
@@ -1320,6 +1240,7 @@ const Applicants = () => {
                                     <h5 className="text-sm font-semibold text-slate-900">
                                       Question {question.questionNumber}
                                     </h5>
+
                                     <span className="text-sm font-bold text-purple-700">
                                       {question.score}/{question.maxScore}
                                     </span>
@@ -1340,14 +1261,21 @@ const Applicants = () => {
                                         label: 'Technical accuracy',
                                         value: question.technicalAccuracy,
                                       },
-                                      { label: 'Relevance', value: question.relevance },
-                                      { label: 'Completeness', value: question.completeness },
+                                      {
+                                        label: 'Relevance',
+                                        value: question.relevance,
+                                      },
+                                      {
+                                        label: 'Completeness',
+                                        value: question.completeness,
+                                      },
                                     ].map((criterion) => (
                                       <div
                                         key={criterion.label}
                                         className="rounded-lg bg-slate-50 p-3"
                                       >
                                         <p className="text-xs text-slate-500">{criterion.label}</p>
+
                                         <p className="mt-1 text-sm font-bold text-slate-800">
                                           {criterion.value}%
                                         </p>
@@ -1364,6 +1292,7 @@ const Applicants = () => {
                                       <h6 className="text-xs font-semibold text-emerald-700">
                                         Strengths
                                       </h6>
+
                                       <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-600">
                                         {(question.strengths ?? []).map((strength, index) => (
                                           <li key={index}>{strength}</li>
@@ -1377,6 +1306,7 @@ const Applicants = () => {
                                       <h6 className="text-xs font-semibold text-amber-700">
                                         Areas to improve
                                       </h6>
+
                                       <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-600">
                                         {(question.improvements ?? []).map((improvement, index) => (
                                           <li key={index}>{improvement}</li>
@@ -1397,6 +1327,7 @@ const Applicants = () => {
                           <h4 className="text-sm font-semibold text-emerald-700">
                             Overall Strengths
                           </h4>
+
                           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
                             {(
                               selectedApplicant.interviewReport.evaluation.overallStrengths ?? []
@@ -1413,6 +1344,7 @@ const Applicants = () => {
                           <h4 className="text-sm font-semibold text-amber-700">
                             Overall Areas for Improvement
                           </h4>
+
                           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
                             {(
                               selectedApplicant.interviewReport.evaluation.areasForImprovement ?? []
@@ -1432,11 +1364,6 @@ const Applicants = () => {
                   </p>
                 </section>
 
-                <p className="text-xs leading-5 text-slate-500">
-                  ATS scores are decision-support information. Review the candidate&apos;s
-                  experience, skills, and application before making a hiring decision.
-                </p>
-
                 <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                   <button
                     type="button"
@@ -1449,10 +1376,12 @@ const Applicants = () => {
                     ) : (
                       <MessageCircle size={15} />
                     )}
+
                     {openingConversationId === selectedApplicant.application.id
                       ? 'Opening...'
                       : 'Message Candidate'}
                   </button>
+
                   {(selectedApplicant.application.resumeUrl ||
                     selectedApplicant.profile.resumeUrl) && (
                     <a
@@ -1486,6 +1415,7 @@ const Applicants = () => {
           </div>
         </div>
       )}
+
       {bulkRejectConfirmation && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">

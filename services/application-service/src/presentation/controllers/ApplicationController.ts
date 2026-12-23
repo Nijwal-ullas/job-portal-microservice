@@ -29,7 +29,7 @@ export class ApplicationController {
         jobId: req.body.jobId,
         workerId,
         resumeUrl: req.body.resumeUrl,
-        atsResumeId: req.body.atsResumeId,
+        atsResumeId: typeof req.body.atsResumeId === 'string' ? req.body.atsResumeId : undefined,
         coverLetter: req.body.coverLetter,
       });
 

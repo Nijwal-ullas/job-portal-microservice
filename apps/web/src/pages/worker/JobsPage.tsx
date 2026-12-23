@@ -323,7 +323,6 @@ const JobsPage = () => {
       const response = await applyForJob({
         jobId: selectedJob.id,
         resumeUrl: workerResumeUrl.trim(),
-        atsResumeId: workerAtsResumeId.trim() || undefined,
         coverLetter: coverLetter.trim(),
       });
 
