@@ -70,6 +70,9 @@ const workModeOptions = [
   { value: 'HYBRID', label: 'Hybrid' },
 ];
 
+const getErrorMessage = (error: unknown, fallback: string) =>
+  (error as { response?: { data?: { message?: string } } }).response?.data?.message || fallback;
+
 const JobsPage = () => {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
@@ -260,9 +263,7 @@ const JobsPage = () => {
     } catch (error) {
       console.error('Failed to fetch company details:', error);
 
-      setCompanyError(
-        error instanceof Error ? error.message : 'Unable to load company details. Please try again.'
-      );
+      setCompanyError(getErrorMessage(error, 'Unable to load company details. Please try again.'));
     } finally {
       setCompanyLoading(false);
     }
@@ -298,10 +299,8 @@ const JobsPage = () => {
       return;
     }
 
-    if (!workerResumeUrl.trim() || !workerAtsResumeId.trim() || !coverLetter.trim()) {
-      setFormError(
-        'Please upload your resume again in your Worker Profile and enter a cover letter.'
-      );
+    if (!workerResumeUrl.trim() || !coverLetter.trim()) {
+      setFormError('Please upload your resume in your Worker Profile and enter a cover letter.');
       return;
     }
 
@@ -324,7 +323,7 @@ const JobsPage = () => {
       const response = await applyForJob({
         jobId: selectedJob.id,
         resumeUrl: workerResumeUrl.trim(),
-        atsResumeId: workerAtsResumeId.trim(),
+        atsResumeId: workerAtsResumeId.trim() || undefined,
         coverLetter: coverLetter.trim(),
       });
 
@@ -339,9 +338,7 @@ const JobsPage = () => {
     } catch (error) {
       console.error('Application submission failed:', error);
 
-      setFormError(
-        error instanceof Error ? error.message : 'Failed to submit application. Please try again.'
-      );
+      setFormError(getErrorMessage(error, 'Failed to submit application. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -357,7 +354,7 @@ const JobsPage = () => {
 
     if (!workerResumeUrl.trim() || !workerAtsResumeId.trim()) {
       setMatchError(
-        'Please upload your CV in your Worker Profile before checking the AI job match.'
+        'Upload your CV in your Worker Profile, then run a check on the Resume ATS page.'
       );
       return;
     }
@@ -375,9 +372,7 @@ const JobsPage = () => {
     } catch (error) {
       console.error('Job match calculation failed:', error);
 
-      setMatchError(
-        error instanceof Error ? error.message : 'Unable to calculate job match. Please try again.'
-      );
+      setMatchError(getErrorMessage(error, 'Unable to calculate job match. Please try again.'));
     } finally {
       setMatchingJobId(null);
     }
@@ -716,20 +711,23 @@ const JobsPage = () => {
                           <div className="flex items-center gap-2">
                             <AlertCircle size={17} className="shrink-0 text-amber-600" />
                             <p className="text-sm font-semibold text-amber-800">
-                              Resume not uploaded
+                              {workerResumeUrl.trim() ? 'ATS check needed' : 'Resume not uploaded'}
                             </p>
                           </div>
 
                           <p className="mt-2 text-xs leading-5 text-amber-700">
-                            You haven't uploaded your CV in your Worker Profile. Please upload your
-                            resume before checking your AI job match.
+                            {workerResumeUrl.trim()
+                              ? 'Run a check on the Resume ATS page to see your AI job match.'
+                              : 'Upload your CV in your Worker Profile, then run a check on the Resume ATS page.'}
                           </p>
 
                           <a
-                            href="/worker/profile"
+                            href={workerResumeUrl.trim() ? '/worker/resume' : '/worker/profile'}
                             className="mt-2 inline-block text-sm font-semibold text-indigo-700 hover:underline"
                           >
-                            Upload Resume in My Profile →
+                            {workerResumeUrl.trim()
+                              ? 'Go to Resume ATS →'
+                              : 'Upload Resume in My Profile →'}
                           </a>
                         </div>
                       ) : matchResults[job.id] ? (
@@ -1240,12 +1238,7 @@ const JobsPage = () => {
 
                 <button
                   type="submit"
-                  disabled={
-                    !workerResumeUrl.trim() ||
-                    !workerAtsResumeId.trim() ||
-                    !coverLetter.trim() ||
-                    isSubmitting
-                  }
+                  disabled={!workerResumeUrl.trim() || !coverLetter.trim() || isSubmitting}
                   className="w-full rounded-lg bg-blue-600 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSubmitting ? 'Submitting...' : 'Submit Application'}
