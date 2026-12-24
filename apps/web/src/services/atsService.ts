@@ -34,6 +34,7 @@ export interface ResumeRecord {
   originalName: string;
   mimeType?: string;
   size?: number;
+  fileUrl?: string;
   createdAt?: string;
   extractedText?: string;
   analysis?: ResumeAnalysis;

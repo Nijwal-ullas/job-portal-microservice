@@ -23,11 +23,12 @@ import type { Job } from '../../services/jobService';
 import { applyForJob, getMyApplications } from '../../services/applicationService';
 
 import { getJobMatch, getSavedJobMatches } from '../../services/atsService';
+
 import type { JobMatchAnalysis } from '../../services/atsService';
 
 import { getMyWorkerProfile, getPublicRecruiterProfile } from '../../services/profileService';
 
-import type { PublicRecruiterProfile } from '../../services/profileService';
+import type { PublicRecruiterProfile, WorkerProfile } from '../../services/profileService';
 
 const formatSalary = (min?: number, max?: number) => {
   if (min === undefined && max === undefined) {
@@ -86,12 +87,11 @@ const JobsPage = () => {
   const [savedJobs, setSavedJobs] = useState<string[]>([]);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
 
-  const [workerResumeUrl, setWorkerResumeUrl] = useState('');
-  const [workerAtsResumeId, setWorkerAtsResumeId] = useState('');
+  const [workerProfile, setWorkerProfile] = useState<WorkerProfile | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
+
   const [coverLetter, setCoverLetter] = useState('');
   const [formError, setFormError] = useState('');
-
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [appliedJobIds, setAppliedJobIds] = useState<string[]>([]);
@@ -103,7 +103,7 @@ const JobsPage = () => {
   const [matchResults, setMatchResults] = useState<Record<string, JobMatchAnalysis>>({});
 
   const [matchingJobId, setMatchingJobId] = useState<string | null>(null);
-  const [matchError, setMatchError] = useState('');
+  const [matchErrors, setMatchErrors] = useState<Record<string, string>>({});
   const [selectedMatchJob, setSelectedMatchJob] = useState<Job | null>(null);
 
   const [selectedCompanyJob, setSelectedCompanyJob] = useState<Job | null>(null);
@@ -152,34 +152,42 @@ const JobsPage = () => {
   }, []);
 
   useEffect(() => {
-    const fetchWorkerResume = async () => {
+    let cancelled = false;
+
+    const fetchWorkerProfile = async () => {
       try {
         const profile = await getMyWorkerProfile();
 
-        setWorkerResumeUrl(profile.resumeUrl ?? '');
-        setWorkerAtsResumeId(profile.atsResumeId ?? '');
+        if (!cancelled) {
+          setWorkerProfile(profile);
+        }
       } catch (error) {
-        console.error('Failed to fetch worker resume:', error);
-        setWorkerResumeUrl('');
-        setWorkerAtsResumeId('');
+        if (!cancelled) {
+          console.error('Failed to fetch worker profile:', error);
+          setWorkerProfile(null);
+        }
       } finally {
-        setProfileLoaded(true);
+        if (!cancelled) {
+          setProfileLoaded(true);
+        }
       }
     };
 
-    void fetchWorkerResume();
+    void fetchWorkerProfile();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
-    if (!profileLoaded || jobs.length === 0) return;
+    if (!profileLoaded || !workerProfile?.resumeUrl || jobs.length === 0) {
+      return;
+    }
 
     let cancelled = false;
 
     const fetchSavedMatches = async () => {
-      if (!workerResumeUrl.trim() || !workerAtsResumeId.trim()) {
-        return;
-      }
-
       try {
         const savedMatches = await getSavedJobMatches();
 
@@ -188,9 +196,7 @@ const JobsPage = () => {
         const results: Record<string, JobMatchAnalysis> = {};
 
         savedMatches.forEach((match) => {
-          if (match.resumeId === workerAtsResumeId) {
-            results[match.jobId] = match.analysis;
-          }
+          results[match.jobId] = match.analysis;
         });
 
         setMatchResults(results);
@@ -206,7 +212,7 @@ const JobsPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [profileLoaded, jobs, workerResumeUrl, workerAtsResumeId]);
+  }, [profileLoaded, workerProfile?.resumeUrl, jobs]);
 
   const filteredJobs = jobs.filter((job) => {
     const searchValue = search.trim().toLowerCase();
@@ -299,20 +305,27 @@ const JobsPage = () => {
       return;
     }
 
-    if (!workerResumeUrl.trim() || !coverLetter.trim()) {
-      setFormError('Please upload your resume in your Worker Profile and enter a cover letter.');
+    const resumeUrl = workerProfile?.resumeUrl;
+
+    if (!resumeUrl) {
+      setFormError('Please upload your resume in your Worker Profile before applying.');
+      return;
+    }
+
+    if (!coverLetter.trim()) {
+      setFormError('Please enter a cover letter.');
       return;
     }
 
     try {
-      const parsedUrl = new URL(workerResumeUrl.trim());
+      const parsedUrl = new URL(resumeUrl);
 
       if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
-        setFormError('Please enter a valid HTTP or HTTPS resume URL.');
+        setFormError('Please upload a valid profile resume.');
         return;
       }
     } catch {
-      setFormError('Please enter a valid resume URL.');
+      setFormError('Your profile resume URL is invalid.');
       return;
     }
 
@@ -322,7 +335,7 @@ const JobsPage = () => {
 
       const response = await applyForJob({
         jobId: selectedJob.id,
-        resumeUrl: workerResumeUrl.trim(),
+        resumeUrl,
         coverLetter: coverLetter.trim(),
       });
 
@@ -347,20 +360,28 @@ const JobsPage = () => {
     if (matchingJobId) return;
 
     if (!profileLoaded) {
-      setMatchError('Please wait while your profile is loading.');
+      setMatchErrors((previous) => ({
+        ...previous,
+        [job.id]: 'Please wait while your profile is loading.',
+      }));
       return;
     }
 
-    if (!workerResumeUrl.trim() || !workerAtsResumeId.trim()) {
-      setMatchError(
-        'Upload your CV in your Worker Profile, then run a check on the Resume ATS page.'
-      );
+    if (!workerProfile?.resumeUrl) {
+      setMatchErrors((previous) => ({
+        ...previous,
+        [job.id]: 'Please upload your resume in your Worker Profile.',
+      }));
       return;
     }
 
     try {
       setMatchingJobId(job.id);
-      setMatchError('');
+
+      setMatchErrors((previous) => ({
+        ...previous,
+        [job.id]: '',
+      }));
 
       const result = await getJobMatch(job.id);
 
@@ -371,7 +392,10 @@ const JobsPage = () => {
     } catch (error) {
       console.error('Job match calculation failed:', error);
 
-      setMatchError(getErrorMessage(error, 'Unable to calculate job match. Please try again.'));
+      setMatchErrors((previous) => ({
+        ...previous,
+        [job.id]: getErrorMessage(error, 'Unable to calculate job match. Please try again.'),
+      }));
     } finally {
       setMatchingJobId(null);
     }
@@ -696,37 +720,34 @@ const JobsPage = () => {
                         </div>
 
                         <p className="mt-1 text-xs text-slate-500">
-                          Compare this job with your uploaded profile resume.
+                          Compare this job with your Worker Profile resume.
                         </p>
                       </div>
 
                       {!profileLoaded ? (
                         <div className="flex items-center gap-2 text-sm text-slate-500">
                           <Loader2 size={16} className="animate-spin" />
-                          Checking your profile...
+                          Loading your profile...
                         </div>
-                      ) : !workerResumeUrl.trim() || !workerAtsResumeId.trim() ? (
+                      ) : !workerProfile?.resumeUrl ? (
                         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 sm:max-w-sm">
                           <div className="flex items-center gap-2">
                             <AlertCircle size={17} className="shrink-0 text-amber-600" />
                             <p className="text-sm font-semibold text-amber-800">
-                              {workerResumeUrl.trim() ? 'ATS check needed' : 'Resume not uploaded'}
+                              Profile resume not available
                             </p>
                           </div>
 
                           <p className="mt-2 text-xs leading-5 text-amber-700">
-                            {workerResumeUrl.trim()
-                              ? 'Run a check on the Resume ATS page to see your AI job match.'
-                              : 'Upload your CV in your Worker Profile, then run a check on the Resume ATS page.'}
+                            Upload your resume in your Worker Profile before checking your AI job
+                            match.
                           </p>
 
                           <a
-                            href={workerResumeUrl.trim() ? '/worker/resume' : '/worker/profile'}
+                            href="/worker/profile"
                             className="mt-2 inline-block text-sm font-semibold text-indigo-700 hover:underline"
                           >
-                            {workerResumeUrl.trim()
-                              ? 'Go to Resume ATS →'
-                              : 'Upload Resume in My Profile →'}
+                            Update Worker Profile
                           </a>
                         </div>
                       ) : matchResults[job.id] ? (
@@ -735,6 +756,7 @@ const JobsPage = () => {
                             <p className="text-2xl font-bold text-indigo-700">
                               {matchResults[job.id].matchPercentage}%
                             </p>
+
                             <p className="text-xs text-slate-500">Match score</p>
                           </div>
 
@@ -768,8 +790,8 @@ const JobsPage = () => {
                       )}
                     </div>
 
-                    {matchError && matchingJobId === null && (
-                      <p className="mt-3 text-sm text-red-600">{matchError}</p>
+                    {matchErrors[job.id] && (
+                      <p className="mt-3 text-sm text-red-600">{matchErrors[job.id]}</p>
                     )}
 
                     {matchResults[job.id] && (
@@ -861,7 +883,6 @@ const JobsPage = () => {
           </div>
         )}
 
-        {/* Company Details Modal */}
         {selectedCompanyJob && (
           <div
             className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"
@@ -975,6 +996,7 @@ const JobsPage = () => {
           </div>
         )}
 
+        {/* AI Job Match Analysis Modal */}
         {selectedMatchJob &&
           matchResults[selectedMatchJob.id] &&
           (() => {
@@ -1176,36 +1198,48 @@ const JobsPage = () => {
                 }}
               >
                 <div>
-                  <label
-                    htmlFor="resume-url"
-                    className="mb-2 block text-sm font-medium text-slate-700"
-                  >
-                    Resume
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Your Profile Resume
                   </label>
 
-                  <input
-                    id="resume-url"
-                    type="url"
-                    value={workerResumeUrl}
-                    readOnly
-                    placeholder="Upload a resume in your Worker Profile first"
-                    disabled={isSubmitting || !workerResumeUrl}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none disabled:text-slate-400"
-                  />
+                  {!profileLoaded ? (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                      <p className="text-sm text-slate-500">Loading your profile resume...</p>
+                    </div>
+                  ) : workerProfile?.resumeUrl ? (
+                    <div className="rounded-lg border border-green-200 bg-green-50 p-4">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 size={18} className="text-green-600" />
 
-                  {workerResumeUrl ? (
-                    <a
-                      href={workerResumeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-2 inline-block text-sm font-medium text-blue-600 hover:underline"
-                    >
-                      View uploaded resume
-                    </a>
+                        <p className="text-sm font-semibold text-green-800">Profile resume ready</p>
+                      </div>
+
+                      <p className="mt-2 text-xs text-green-700">
+                        This is the same resume that will be attached to your application.
+                      </p>
+
+                      <a
+                        href={workerProfile.resumeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-3 inline-block text-sm font-semibold text-blue-600 hover:underline"
+                      >
+                        View your resume
+                      </a>
+                    </div>
                   ) : (
-                    <p className="mt-2 text-sm text-red-500">
-                      Please upload your resume in your Worker Profile before applying.
-                    </p>
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+                      <p className="text-sm font-medium text-red-700">
+                        No resume found in your Worker Profile.
+                      </p>
+
+                      <a
+                        href="/worker/profile"
+                        className="mt-2 inline-block text-sm font-semibold text-blue-600 hover:underline"
+                      >
+                        Upload your resume
+                      </a>
+                    </div>
                   )}
                 </div>
 
@@ -1237,7 +1271,12 @@ const JobsPage = () => {
 
                 <button
                   type="submit"
-                  disabled={!workerResumeUrl.trim() || !coverLetter.trim() || isSubmitting}
+                  disabled={
+                    !profileLoaded ||
+                    !workerProfile?.resumeUrl ||
+                    !coverLetter.trim() ||
+                    isSubmitting
+                  }
                   className="w-full rounded-lg bg-blue-600 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSubmitting ? 'Submitting...' : 'Submit Application'}

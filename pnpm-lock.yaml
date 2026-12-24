@@ -411,6 +411,9 @@ importers:
       '@google/genai':
         specifier: ^3.9.0
         version: 3.9.0
+      cloudinary:
+        specifier: ^2.11.0
+        version: 2.11.0
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10

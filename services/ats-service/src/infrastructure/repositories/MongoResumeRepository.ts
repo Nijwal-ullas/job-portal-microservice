@@ -11,6 +11,7 @@ export class MongoResumeRepository implements ResumeRepository {
       originalName: data.originalName,
       mimeType: data.mimeType,
       size: data.size,
+      fileUrl: data.fileUrl,
       extractedText: data.extractedText,
       analysis: data.analysis,
       atsScore: data.atsScore,
@@ -39,6 +40,7 @@ export class MongoResumeRepository implements ResumeRepository {
     originalName: string;
     mimeType: string;
     size: number;
+    fileUrl?: string;
     extractedText: string;
     analysis?: Resume['analysis'];
     atsScore?: Resume['atsScore'];
@@ -50,6 +52,7 @@ export class MongoResumeRepository implements ResumeRepository {
       originalName: document.originalName,
       mimeType: document.mimeType,
       size: document.size,
+      fileUrl: document.fileUrl,
       extractedText: document.extractedText,
       analysis: document.analysis,
       atsScore: document.atsScore,

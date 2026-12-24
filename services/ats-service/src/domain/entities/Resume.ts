@@ -6,6 +6,7 @@ export interface ResumeProps {
   originalName: string;
   mimeType: string;
   size: number;
+  fileUrl?: string;
   extractedText: string;
   analysis?: ResumeAnalysis;
   atsScore?: AtsScore;
@@ -33,6 +34,10 @@ export class Resume {
 
   get size(): number {
     return this.props.size;
+  }
+
+  get fileUrl(): string | undefined {
+    return this.props.fileUrl;
   }
 
   get extractedText(): string {

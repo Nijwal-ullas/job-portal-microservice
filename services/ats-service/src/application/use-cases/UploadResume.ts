@@ -1,6 +1,7 @@
 import { Resume } from '../../domain/entities/Resume.js';
 import type { ResumeRepository } from '../../domain/repositories/ResumeRepository.js';
 import type { ResumeAnalyzer } from '../interfaces/ResumeAnalyzer.js';
+import type { ResumeStorage } from '../interfaces/ResumeStorage.js';
 import { ResumeParser } from '../../infrastructure/parsers/ResumeParser.js';
 import { CalculateAtsScore } from './CalculateAtsScore.js';
 
@@ -16,10 +17,13 @@ export class UploadResume {
     private readonly resumeRepository: ResumeRepository,
     private readonly resumeParser: ResumeParser,
     private readonly resumeAnalyzer: ResumeAnalyzer,
-    private readonly calculateAtsScore: CalculateAtsScore
+    private readonly calculateAtsScore: CalculateAtsScore,
+    private readonly resumeStorage: ResumeStorage
   ) {}
 
   async execute(input: UploadResumeInput): Promise<Resume> {
+    const fileUrl = await this.resumeStorage.upload(input.buffer, input.userId, input.originalName);
+
     const extractedText = await this.resumeParser.extractText(input.buffer, input.mimeType);
 
     const analysis = await this.resumeAnalyzer.analyze(extractedText);
@@ -33,6 +37,7 @@ export class UploadResume {
       extractedText,
       analysis,
       atsScore,
+      fileUrl,
     });
 
     return this.resumeRepository.create(resume);

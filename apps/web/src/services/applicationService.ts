@@ -3,6 +3,7 @@ import api from './api';
 export interface ApplyForJobPayload {
   jobId: string;
   resumeUrl: string;
+  atsResumeId?: string;
   coverLetter?: string;
 }
 

@@ -54,6 +54,10 @@ const resumeSchema = new Schema(
       type: Number,
       required: true,
     },
+    fileUrl: {
+      type: String,
+      required: false,
+    },
     extractedText: {
       type: String,
       required: true,

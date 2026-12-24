@@ -34,13 +34,17 @@ export class ResumeController {
         data: {
           id: resume.id,
           originalName: resume.originalName,
+          mimeType: resume.mimeType,
           size: resume.size,
+          fileUrl: resume.fileUrl,
           createdAt: resume.createdAt,
           analysis: resume.analysis,
           atsScore: resume.atsScore,
         },
       });
     } catch (error) {
+      console.error('ATS resume upload error:', error);
+
       res.status(400).json({
         success: false,
         message: error instanceof Error ? error.message : 'Resume upload failed',
@@ -61,12 +65,15 @@ export class ResumeController {
           originalName: resume.originalName,
           mimeType: resume.mimeType,
           size: resume.size,
+          fileUrl: resume.fileUrl,
           createdAt: resume.createdAt,
           analysis: resume.analysis,
           atsScore: resume.atsScore,
         })),
       });
-    } catch {
+    } catch (error) {
+      console.error('ATS resume history error:', error);
+
       res.status(500).json({
         success: false,
         message: 'Unable to fetch resumes',
@@ -102,13 +109,18 @@ export class ResumeController {
         data: {
           id: resume.id,
           originalName: resume.originalName,
+          mimeType: resume.mimeType,
+          size: resume.size,
+          fileUrl: resume.fileUrl,
           extractedText: resume.extractedText,
           createdAt: resume.createdAt,
           analysis: resume.analysis,
           atsScore: resume.atsScore,
         },
       });
-    } catch {
+    } catch (error) {
+      console.error('ATS resume retrieval error:', error);
+
       res.status(500).json({
         success: false,
         message: 'Unable to fetch resume',
@@ -216,9 +228,8 @@ export class ResumeController {
           originalName: resume.originalName,
           mimeType: resume.mimeType,
           size: resume.size,
+          fileUrl: resume.fileUrl,
           createdAt: resume.createdAt,
-          analysis: resume.analysis,
-          atsScore: resume.atsScore,
         },
       });
     } catch (error) {
@@ -226,7 +237,7 @@ export class ResumeController {
 
       res.status(503).json({
         success: false,
-        message: 'Unable to retrieve applicant ATS details',
+        message: 'Unable to retrieve applicant resume',
       });
     }
   };

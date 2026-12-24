@@ -141,6 +141,7 @@ export interface WorkerProfilePayload {
   location: string;
   bio: string;
   resumeUrl?: string;
+  atsResumeId?: string;
 }
 
 interface WorkerProfileResponse {

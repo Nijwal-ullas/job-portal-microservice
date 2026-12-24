@@ -10,6 +10,7 @@ import { HttpJobServiceClient } from './infrastructure/clients/HttpJobServiceCli
 import { MongoJobMatchRepository } from './infrastructure/repositories/MongoJobMatchRepository.js';
 import { HttpProfileServiceClient } from './infrastructure/clients/HttpProfileServiceClient.js';
 import { HttpApplicationServiceClient } from './infrastructure/clients/HttpApplicationServiceClient.js';
+import { CloudinaryResumeStorage } from './infrastructure/storage/CloudinaryResumeStorage.js';
 
 import { UploadResume } from './application/use-cases/UploadResume.js';
 import { CalculateAtsScore } from './application/use-cases/CalculateAtsScore.js';
@@ -32,12 +33,14 @@ const jobMatchRepository = new MongoJobMatchRepository();
 const resumeParser = new ResumeParser();
 const resumeAnalyzer = new GeminiResumeAnalyzer();
 const calculateAtsScore = new CalculateAtsScore();
+const resumeStorage = new CloudinaryResumeStorage();
 
 const uploadResume = new UploadResume(
   resumeRepository,
   resumeParser,
   resumeAnalyzer,
-  calculateAtsScore
+  calculateAtsScore,
+  resumeStorage
 );
 
 const resumeController = new ResumeController(uploadResume, resumeRepository);
@@ -57,11 +60,11 @@ const calculateRecruiterJobMatch = new CalculateRecruiterJobMatch(
 );
 
 const calculateJobMatch = new CalculateJobMatch(
-  resumeRepository,
   jobServiceClient,
   jobMatcher,
   jobMatchRepository,
-  profileServiceClient
+  profileServiceClient,
+  resumeParser
 );
 
 const jobMatchController = new JobMatchController(calculateJobMatch, calculateRecruiterJobMatch);
