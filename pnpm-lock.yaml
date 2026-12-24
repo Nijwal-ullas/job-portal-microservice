@@ -377,6 +377,9 @@ importers:
 
   services/application-service:
     dependencies:
+      amqplib:
+        specifier: ^2.4.4
+        version: 2.4.4
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10
@@ -390,6 +393,9 @@ importers:
         specifier: ^9.13.1
         version: 9.13.1
     devDependencies:
+      '@types/amqplib':
+        specifier: ^2.2.1
+        version: 2.2.1
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6
@@ -575,8 +581,51 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  services/notification-service:
+    dependencies:
+      amqplib:
+        specifier: ^2.4.4
+        version: 2.4.4
+      dotenv:
+        specifier: ^18.0.10
+        version: 18.0.10
+      express:
+        specifier: ^5.3.0
+        version: 5.3.0
+      jsonwebtoken:
+        specifier: ^9.0.3
+        version: 9.0.3
+      mongoose:
+        specifier: ^9.13.1
+        version: 9.13.1
+      socket.io:
+        specifier: ^4.8.4
+        version: 4.8.4
+    devDependencies:
+      '@types/amqplib':
+        specifier: ^2.2.1
+        version: 2.2.1
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/jsonwebtoken':
+        specifier: ^9.0.10
+        version: 9.0.10
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   services/profile-service:
     dependencies:
+      amqplib:
+        specifier: ^2.4.4
+        version: 2.4.4
       cloudinary:
         specifier: ^2.11.0
         version: 2.11.0
@@ -596,6 +645,9 @@ importers:
         specifier: ^2.5.0
         version: 2.5.0
     devDependencies:
+      '@types/amqplib':
+        specifier: ^2.2.1
+        version: 2.2.1
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6

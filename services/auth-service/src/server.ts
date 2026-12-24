@@ -157,6 +157,41 @@ app.get('/internal/users/:userId/status', async (req, res) => {
   }
 });
 
+app.get('/internal/users/admins', async (req, res) => {
+  try {
+    const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
+    const providedSecret = req.headers['x-internal-service-secret'];
+
+    if (!internalSecret || providedSecret !== internalSecret) {
+      res.status(401).json({
+        success: false,
+        message: 'Unauthorized internal service request',
+      });
+      return;
+    }
+
+    const admins = await userRepository.findAllByRole('ADMIN');
+
+    const activeAdmins = admins
+      .filter((admin) => admin.accountStatus === 'ACTIVE')
+      .map((admin) => ({
+        userId: admin.id,
+      }));
+
+    res.status(200).json({
+      success: true,
+      data: activeAdmins,
+    });
+  } catch (error) {
+    console.error('Internal admin lookup error:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to retrieve admin users',
+    });
+  }
+});
+
 app.get('/health', (_req, res) => {
   res.status(200).json({
     success: true,

@@ -6,6 +6,8 @@ import { MongoWorkerProfileRepository } from './infrastructure/repositories/Mong
 import { MongoRecruiterProfileRepository } from './infrastructure/repositories/MongoRecruiterProfileRepository.js';
 import { CloudinaryResumeStorage } from './infrastructure/storage/CloudinaryResumeStorage.js';
 import { CloudinaryRecruiterDocumentStorage } from './infrastructure/storage/CloudinaryRecruiterDocumentStorage.js';
+import { HttpAdminDirectory } from './infrastructure/clients/HttpAdminDirectory.js';
+import { RabbitMQNotificationPublisher } from './infrastructure/clients/RabbitMQNotificationPublisher.js';
 
 import { CreateWorkerProfile } from './application/use-cases/CreateWorkerProfile.js';
 import { GetWorkerProfile } from './application/use-cases/GetWorkerProfile.js';
@@ -37,15 +39,10 @@ const PORT = Number(process.env.PORT) || 4020;
 app.use(express.json());
 
 const workerProfileRepository = new MongoWorkerProfileRepository();
-
 const createWorkerProfile = new CreateWorkerProfile(workerProfileRepository);
-
 const getWorkerProfile = new GetWorkerProfile(workerProfileRepository);
-
 const updateWorkerProfile = new UpdateWorkerProfile(workerProfileRepository);
-
 const resumeStorage = new CloudinaryResumeStorage();
-
 const uploadWorkerResume = new UploadWorkerResume(workerProfileRepository, resumeStorage);
 
 const workerProfileController = new WorkerProfileController(
@@ -58,7 +55,8 @@ const workerProfileController = new WorkerProfileController(
 app.use('/worker-profiles', createWorkerProfileRoutes(workerProfileController, authenticate));
 
 const recruiterProfileRepository = new MongoRecruiterProfileRepository();
-
+const adminDirectory = new HttpAdminDirectory();
+const notificationPublisher = new RabbitMQNotificationPublisher();
 const recruiterDocumentStorage = new CloudinaryRecruiterDocumentStorage();
 
 const uploadRecruiterVerificationDocument = new UploadRecruiterVerificationDocument(
@@ -66,12 +64,14 @@ const uploadRecruiterVerificationDocument = new UploadRecruiterVerificationDocum
   recruiterDocumentStorage
 );
 
-const createRecruiterProfile = new CreateRecruiterProfile(recruiterProfileRepository);
+const createRecruiterProfile = new CreateRecruiterProfile(
+  recruiterProfileRepository,
+  adminDirectory,
+  notificationPublisher
+);
 
 const getRecruiterProfile = new GetRecruiterProfile(recruiterProfileRepository);
-
 const updateRecruiterProfile = new UpdateRecruiterProfile(recruiterProfileRepository);
-
 const getPublicRecruiterProfile = new GetPublicRecruiterProfile(recruiterProfileRepository);
 
 const recruiterProfileController = new RecruiterProfileController(
@@ -89,7 +89,10 @@ app.use(
 
 const getAllRecruiterProfiles = new GetAllRecruiterProfiles(recruiterProfileRepository);
 
-const updateRecruiterApprovalStatus = new UpdateRecruiterApprovalStatus(recruiterProfileRepository);
+const updateRecruiterApprovalStatus = new UpdateRecruiterApprovalStatus(
+  recruiterProfileRepository,
+  notificationPublisher
+);
 
 const getRecruiterVerificationDetails = new GetRecruiterVerificationDetails(
   recruiterProfileRepository
@@ -200,6 +203,7 @@ app.get('/health', (req, res) => {
 
 const startServer = async (): Promise<void> => {
   await connectDatabase();
+  await notificationPublisher.connect();
 
   app.listen(PORT, () => {
     console.log(`Profile Service running on port ${PORT}`);

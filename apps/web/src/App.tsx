@@ -42,68 +42,71 @@ import PrivacyPolicy from './pages/legal/PrivacyPolicy';
 import { AuthProvider } from './context/AuthProvider';
 import ProtectedRoute from './routes/ProtectedRoute';
 import { InterviewSessionProvider } from './context/InterviewSessionProvider';
+import { NotificationProvider } from './context/NotificationProvider';
 
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <InterviewSessionProvider>
-          <Routes>
-            <Route path="/" element={<Home />} />
+        <NotificationProvider>
+          <InterviewSessionProvider>
+            <Routes>
+              <Route path="/" element={<Home />} />
 
-            <Route element={<GuestRoute />}>
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
-              <Route path="/verify-otp" element={<VerifyOtp />} />
-              <Route path="/forgot-password" element={<ForgotPassword />} />
-              <Route path="/reset-password" element={<ResetPassword />} />
-              <Route path="/terms" element={<TermsOfService />} />
-              <Route path="/privacy" element={<PrivacyPolicy />} />
-            </Route>
-
-            <Route element={<ProtectedRoute allowedRoles={['WORKER']} />}>
-              <Route path="/worker/dashboard" element={<WorkerDashboard />} />
-              <Route path="/worker/jobs" element={<JobsPage />} />
-              <Route path="/worker/applications" element={<MyApplications />} />
-              <Route path="/worker/profile" element={<WorkerProfilePage />} />
-              <Route path="/worker/resume" element={<ResumeATS />} />
-              <Route
-                path="/worker/interview/:applicationId/instructions"
-                element={<InterviewInstructions />}
-              />
-              <Route path="/worker/messages" element={<Messages />} />
-              <Route
-                path="/worker/interview/:applicationId/pre-check"
-                element={<InterviewPreCheck />}
-              />
-              <Route path="/worker/interview/:applicationId/room" element={<InterviewRoom />} />
-            </Route>
-
-            <Route element={<ProtectedRoute allowedRoles={['RECRUITER']} />}>
-              <Route path="/recruiter/dashboard" element={<RecruiterDashboard />} />
-              <Route path="/recruiter/applicants" element={<Applicants />} />
-              <Route path="/recruiter/jobs/create" element={<CreateJob />} />
-              <Route path="/recruiter/jobs" element={<MyJobs />} />
-              <Route path="/recruiter/jobs/:id" element={<JobDetails />} />
-              <Route path="/recruiter/jobs/:id/edit" element={<EditJob />} />
-              <Route path="/recruiter/profile" element={<RecruiterProfile />} />
-              <Route path="/recruiter/messages" element={<Messages />} />
-            </Route>
-
-            <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
-              <Route path="/admin" element={<AdminLayout />}>
-                <Route path="dashboard" element={<AdminDashboard />} />
-                <Route path="workers" element={<Workers />} />
-                <Route path="workers/:id" element={<WorkerDetails />} />
-                <Route path="recruiters" element={<Recruiters />} />
-                <Route path="recruiters/:id" element={<RecruiterDetails />} />
-                <Route path="jobs" element={<Jobs />} />
-                <Route path="applications" element={<Applications />} />
-                <Route path="profile" element={<AdminProfile />} />
+              <Route element={<GuestRoute />}>
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/verify-otp" element={<VerifyOtp />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/terms" element={<TermsOfService />} />
+                <Route path="/privacy" element={<PrivacyPolicy />} />
               </Route>
-            </Route>
-          </Routes>
-        </InterviewSessionProvider>
+
+              <Route element={<ProtectedRoute allowedRoles={['WORKER']} />}>
+                <Route path="/worker/dashboard" element={<WorkerDashboard />} />
+                <Route path="/worker/jobs" element={<JobsPage />} />
+                <Route path="/worker/applications" element={<MyApplications />} />
+                <Route path="/worker/profile" element={<WorkerProfilePage />} />
+                <Route path="/worker/resume" element={<ResumeATS />} />
+                <Route
+                  path="/worker/interview/:applicationId/instructions"
+                  element={<InterviewInstructions />}
+                />
+                <Route path="/worker/messages" element={<Messages />} />
+                <Route
+                  path="/worker/interview/:applicationId/pre-check"
+                  element={<InterviewPreCheck />}
+                />
+                <Route path="/worker/interview/:applicationId/room" element={<InterviewRoom />} />
+              </Route>
+
+              <Route element={<ProtectedRoute allowedRoles={['RECRUITER']} />}>
+                <Route path="/recruiter/dashboard" element={<RecruiterDashboard />} />
+                <Route path="/recruiter/applicants" element={<Applicants />} />
+                <Route path="/recruiter/jobs/create" element={<CreateJob />} />
+                <Route path="/recruiter/jobs" element={<MyJobs />} />
+                <Route path="/recruiter/jobs/:id" element={<JobDetails />} />
+                <Route path="/recruiter/jobs/:id/edit" element={<EditJob />} />
+                <Route path="/recruiter/profile" element={<RecruiterProfile />} />
+                <Route path="/recruiter/messages" element={<Messages />} />
+              </Route>
+
+              <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+                <Route path="/admin" element={<AdminLayout />}>
+                  <Route path="dashboard" element={<AdminDashboard />} />
+                  <Route path="workers" element={<Workers />} />
+                  <Route path="workers/:id" element={<WorkerDetails />} />
+                  <Route path="recruiters" element={<Recruiters />} />
+                  <Route path="recruiters/:id" element={<RecruiterDetails />} />
+                  <Route path="jobs" element={<Jobs />} />
+                  <Route path="applications" element={<Applications />} />
+                  <Route path="profile" element={<AdminProfile />} />
+                </Route>
+              </Route>
+            </Routes>
+          </InterviewSessionProvider>
+        </NotificationProvider>
       </BrowserRouter>
     </AuthProvider>
   );

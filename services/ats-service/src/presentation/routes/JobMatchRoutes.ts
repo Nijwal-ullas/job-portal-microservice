@@ -16,9 +16,9 @@ export const createJobMatchRoutes = (controller: JobMatchController): Router => 
     controller.calculateForRecruiter
   );
 
-  router.get('/:jobId', authenticate, authorizeWorker, controller.calculate);
-
   router.get('/saved', authenticate, authorizeWorker, controller.getSaved);
+
+  router.get('/:jobId', authenticate, authorizeWorker, controller.calculate);
 
   return router;
 };

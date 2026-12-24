@@ -7,7 +7,14 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': 'http://localhost:4010',
-      '/socket.io': { target: 'http://localhost:4010', ws: true },
+      '/socket.io': {
+        target: 'http://localhost:4010',
+        ws: true,
+      },
+      '/notification-socket.io': {
+        target: 'http://localhost:4010',
+        ws: true,
+      },
     },
   },
 });

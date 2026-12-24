@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Bot, ChevronDown, LayoutDashboard, LogOut, Menu, UserRound, X } from 'lucide-react';
 
+import NotificationBell from './NotificationBell';
+
 import { useAuth } from '../../hooks/useAuth';
 
 type UserRole = 'WORKER' | 'RECRUITER' | 'ADMIN';
@@ -130,91 +132,95 @@ const AppHeader = () => {
 
         <div className="hidden items-center gap-3 md:flex">
           {user && config ? (
-            <div className="relative" ref={menuRef}>
-              <button
-                type="button"
-                onClick={() => setIsMenuOpen((open) => !open)}
-                aria-expanded={isMenuOpen}
-                aria-haspopup="menu"
-                className={`flex items-center gap-2 rounded-xl p-1.5 pr-2 transition hover:bg-slate-50 ${
-                  isMenuOpen ? 'bg-slate-50' : ''
-                }`}
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700 ring-2 ring-white">
-                  {initial}
-                </div>
+            <>
+              {(role === 'WORKER' || role === 'RECRUITER') && <NotificationBell />}
 
-                <div className="hidden text-left sm:block">
-                  <p className="max-w-32 truncate text-sm font-semibold text-slate-800">
-                    {user.name || config.label}
-                  </p>
-                  <p className="text-xs text-slate-500">{config.label}</p>
-                </div>
-
-                <ChevronDown
-                  size={16}
-                  className={`text-slate-500 transition-transform ${
-                    isMenuOpen ? 'rotate-180' : ''
+              <div className="relative" ref={menuRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsMenuOpen((open) => !open)}
+                  aria-expanded={isMenuOpen}
+                  aria-haspopup="menu"
+                  className={`flex items-center gap-2 rounded-xl p-1.5 pr-2 transition hover:bg-slate-50 ${
+                    isMenuOpen ? 'bg-slate-50' : ''
                   }`}
-                />
-              </button>
-
-              {isMenuOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 top-full mt-3 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
                 >
-                  <div className="border-b border-slate-100 bg-slate-50/80 px-4 py-4">
-                    <p className="truncate text-sm font-semibold text-slate-900">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700 ring-2 ring-white">
+                    {initial}
+                  </div>
+
+                  <div className="hidden text-left sm:block">
+                    <p className="max-w-32 truncate text-sm font-semibold text-slate-800">
                       {user.name || config.label}
                     </p>
-                    <p className="mt-1 truncate text-xs text-slate-500">{user.email || ''}</p>
-                    <span className="mt-3 inline-flex rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
-                      {config.label}
-                    </span>
+                    <p className="text-xs text-slate-500">{config.label}</p>
                   </div>
 
-                  <div className="p-2">
-                    {config.accountLinks.map((item) => (
-                      <Link
-                        key={item.path}
-                        to={item.path}
+                  <ChevronDown
+                    size={16}
+                    className={`text-slate-500 transition-transform ${
+                      isMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {isMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-3 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+                  >
+                    <div className="border-b border-slate-100 bg-slate-50/80 px-4 py-4">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {user.name || config.label}
+                      </p>
+                      <p className="mt-1 truncate text-xs text-slate-500">{user.email || ''}</p>
+                      <span className="mt-3 inline-flex rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+                        {config.label}
+                      </span>
+                    </div>
+
+                    <div className="p-2">
+                      {config.accountLinks.map((item) => (
+                        <Link
+                          key={item.path}
+                          to={item.path}
+                          role="menuitem"
+                          onClick={closeMenus}
+                          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-blue-700"
+                        >
+                          <LayoutDashboard size={17} />
+                          {item.label}
+                        </Link>
+                      ))}
+
+                      {role === 'WORKER' && (
+                        <Link
+                          to="/worker/profile"
+                          role="menuitem"
+                          onClick={closeMenus}
+                          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-blue-700"
+                        >
+                          <UserRound size={17} />
+                          My Profile
+                        </Link>
+                      )}
+
+                      <div className="my-2 border-t border-slate-100" />
+
+                      <button
+                        type="button"
                         role="menuitem"
-                        onClick={closeMenus}
-                        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-blue-700"
+                        onClick={() => void handleLogout()}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
                       >
-                        <LayoutDashboard size={17} />
-                        {item.label}
-                      </Link>
-                    ))}
-
-                    {role === 'WORKER' && (
-                      <Link
-                        to="/worker/profile"
-                        role="menuitem"
-                        onClick={closeMenus}
-                        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-blue-700"
-                      >
-                        <UserRound size={17} />
-                        My Profile
-                      </Link>
-                    )}
-
-                    <div className="my-2 border-t border-slate-100" />
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => void handleLogout()}
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
-                    >
-                      <LogOut size={17} />
-                      Logout
-                    </button>
+                        <LogOut size={17} />
+                        Logout
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            </>
           ) : (
             <>
               <Link
@@ -263,6 +269,11 @@ const AppHeader = () => {
 
             {user && config ? (
               <>
+                {(role === 'WORKER' || role === 'RECRUITER') && (
+                  <div className="flex justify-center rounded-xl border border-slate-200 bg-white p-3">
+                    <NotificationBell />
+                  </div>
+                )}
                 <div className="mt-2 rounded-xl bg-slate-50 p-4">
                   <p className="text-sm font-bold text-slate-900">{user.name || config.label}</p>
                   <p className="mt-1 text-xs text-slate-500">{config.label}</p>

@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
+
 import type { ApplicationStatus } from '../../domain/entities/Application.js';
 import { Application } from '../../domain/entities/Application.js';
 import type { ApplicationRepository } from '../../domain/repositories/ApplicationRepository.js';
 import type { JobServiceClient } from './ApplyForJob.js';
+import type { NotificationPublisher } from '../interfaces/NotificationPublisher.js';
 
 interface ChangeApplicationStatusInput {
   applicationId: string;
@@ -12,7 +15,8 @@ interface ChangeApplicationStatusInput {
 export class ChangeApplicationStatus {
   constructor(
     private readonly applicationRepository: ApplicationRepository,
-    private readonly jobServiceClient: JobServiceClient
+    private readonly jobServiceClient: JobServiceClient,
+    private readonly notificationPublisher: NotificationPublisher
   ) {}
 
   async execute(input: ChangeApplicationStatusInput): Promise<Application> {
@@ -65,6 +69,45 @@ export class ChangeApplicationStatus {
       status: input.status,
     });
 
-    return await this.applicationRepository.update(updatedApplication);
+    const savedApplication = await this.applicationRepository.update(updatedApplication);
+
+    if (
+      ['SHORTLISTED', 'REJECTED', 'SELECTED'].includes(savedApplication.status) &&
+      application.status !== savedApplication.status
+    ) {
+      const statusMessages = {
+        SHORTLISTED: {
+          title: 'Application shortlisted',
+          message: 'Congratulations! Your application has been shortlisted.',
+        },
+        REJECTED: {
+          title: 'Application update',
+          message: 'Your application was not selected for this position.',
+        },
+        SELECTED: {
+          title: 'Congratulations! You are selected',
+          message: 'The recruiter has selected you for this position.',
+        },
+      } as const;
+
+      const notification = statusMessages[savedApplication.status as keyof typeof statusMessages];
+
+      await this.notificationPublisher.publish(randomUUID(), [
+        {
+          userId: savedApplication.workerId,
+          senderId: savedApplication.recruiterId,
+          title: notification.title,
+          message: notification.message,
+          type: 'APPLICATION_STATUS_CHANGED',
+          referenceType: 'APPLICATION',
+          referenceId: savedApplication.id,
+          metadata: {
+            status: savedApplication.status,
+          },
+        },
+      ]);
+    }
+
+    return savedApplication;
   }
 }

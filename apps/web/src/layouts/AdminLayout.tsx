@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth';
+import NotificationBell from '../components/common/NotificationBell';
 
 const navigation = [
   {
@@ -69,6 +70,8 @@ const AdminLayout = () => {
           </div>
 
           <div className="flex items-center gap-3">
+            <NotificationBell />
+
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold">{user?.name || 'Administrator'}</p>
               <p className="text-[10px] text-blue-400">Super Administrator</p>

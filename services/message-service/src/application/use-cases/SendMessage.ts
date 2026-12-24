@@ -1,5 +1,8 @@
+import { randomUUID } from 'node:crypto';
+
 import type { MessageRepository } from '../../domain/repositories/MessageRepository.js';
 import type { ConversationRepository } from '../../domain/repositories/ConversationRepository.js';
+import type { NotificationPublisher } from '../interfaces/NotificationPublisher.js';
 
 import { Message } from '../../domain/entities/Message.js';
 import { MessageError } from '../errors/MessageError.js';
@@ -13,7 +16,8 @@ interface SendMessageInput {
 export class SendMessage {
   constructor(
     private readonly messageRepository: MessageRepository,
-    private readonly conversationRepository: ConversationRepository
+    private readonly conversationRepository: ConversationRepository,
+    private readonly notificationPublisher: NotificationPublisher
   ) {}
 
   async execute(input: SendMessageInput): Promise<Message> {
@@ -60,6 +64,22 @@ export class SendMessage {
     conversation.updateLastMessage(content, savedMessage.createdAt);
 
     await this.conversationRepository.update(conversation);
+
+    await this.notificationPublisher.publish(randomUUID(), [
+      {
+        userId: receiverId,
+        senderId,
+        title: 'New message',
+        message: content.length > 100 ? `${content.slice(0, 100)}...` : content,
+        type: 'MESSAGE_RECEIVED',
+        referenceType: 'CONVERSATION',
+        referenceId: conversationId,
+        metadata: {
+          messageId: savedMessage.id,
+          applicationId: conversation.applicationId,
+        },
+      },
+    ]);
 
     return savedMessage;
   }

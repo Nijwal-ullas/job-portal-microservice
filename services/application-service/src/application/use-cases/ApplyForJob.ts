@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import type { NotificationPublisher } from '../interfaces/NotificationPublisher.js';
 import { Application } from '../../domain/entities/Application.js';
 import type { ApplicationRepository } from '../../domain/repositories/ApplicationRepository.js';
 
@@ -26,7 +27,8 @@ interface ApplyForJobInput {
 export class ApplyForJob {
   constructor(
     private readonly applicationRepository: ApplicationRepository,
-    private readonly jobServiceClient: JobServiceClient
+    private readonly jobServiceClient: JobServiceClient,
+    private readonly notificationPublisher: NotificationPublisher
   ) {}
 
   async execute(input: ApplyForJobInput): Promise<Application> {
@@ -68,6 +70,28 @@ export class ApplyForJob {
       status: 'PENDING',
     });
 
-    return await this.applicationRepository.save(application);
+    const savedApplication = await this.applicationRepository.save(application);
+
+    await this.notificationPublisher.publish(randomUUID(), [
+      {
+        userId: savedApplication.workerId,
+        title: 'Application submitted',
+        message: 'Your job application has been submitted successfully.',
+        type: 'APPLICATION_SUBMITTED',
+        referenceType: 'APPLICATION',
+        referenceId: savedApplication.id,
+      },
+      {
+        userId: savedApplication.recruiterId,
+        senderId: savedApplication.workerId,
+        title: 'New job application',
+        message: 'A worker has submitted an application for your job.',
+        type: 'NEW_APPLICATION',
+        referenceType: 'APPLICATION',
+        referenceId: savedApplication.id,
+      },
+    ]);
+
+    return savedApplication;
   }
 }

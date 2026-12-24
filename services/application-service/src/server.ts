@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { connectDatabase } from './infrastructure/database/connection.js';
 import { MongoApplicationRepository } from './infrastructure/repositories/MongoApplicationRepository.js';
 import { HttpJobServiceClient } from './infrastructure/clients/HttpJobServiceClient.js';
+import { RabbitMQNotificationPublisher } from './infrastructure/clients/RabbitMQNotificationPublisher.js';
 
 import { ApplyForJob } from './application/use-cases/ApplyForJob.js';
 import { GetWorkerApplications } from './application/use-cases/GetWorkerApplications.js';
@@ -27,16 +28,20 @@ app.use(express.json());
 
 const applicationRepository = new MongoApplicationRepository();
 const jobServiceClient = new HttpJobServiceClient();
+const notificationPublisher = new RabbitMQNotificationPublisher();
 
-const applyForJob = new ApplyForJob(applicationRepository, jobServiceClient);
+const applyForJob = new ApplyForJob(applicationRepository, jobServiceClient, notificationPublisher);
 
 const getWorkerApplications = new GetWorkerApplications(applicationRepository);
 const getRecruiterApplications = new GetRecruiterApplications(applicationRepository);
 const getJobApplications = new GetJobApplications(applicationRepository);
+
 const changeApplicationStatus = new ChangeApplicationStatus(
   applicationRepository,
-  jobServiceClient
+  jobServiceClient,
+  notificationPublisher
 );
+
 const withdrawApplication = new WithdrawApplication(applicationRepository);
 const getApplicationById = new GetApplicationById(applicationRepository);
 const getAllApplicationsForAdmin = new GetAllApplicationsForAdmin(applicationRepository);
@@ -311,6 +316,7 @@ app.get('/health', (_req, res) => {
 
 const startServer = async (): Promise<void> => {
   await connectDatabase();
+  await notificationPublisher.connect();
 
   app.listen(PORT, () => {
     console.log(`Application Service running on port ${PORT}`);

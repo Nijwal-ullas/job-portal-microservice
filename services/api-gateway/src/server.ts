@@ -36,6 +36,7 @@ const APPLICATION_URL = process.env.APPLICATION_URL || 'http://localhost:4030';
 const ATS_SERVICE_URL = process.env.ATS_SERVICE_URL || 'http://localhost:4040';
 const AI_INTERVIEW_SERVICE_URL = process.env.AI_INTERVIEW_SERVICE_URL || 'http://localhost:4045';
 const MESSAGE_SERVICE_URL = process.env.MESSAGE_SERVICE_URL || 'http://localhost:4060';
+const NOTIFICATION_SERVICE_URL = process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:4070';
 const INTERNAL_SERVICE_SECRET = process.env.INTERNAL_SERVICE_SECRET;
 
 app.use('/api/auth/me', authenticate);
@@ -139,6 +140,14 @@ app.use(
   })
 );
 
+app.use(
+  '/api/notifications',
+  createProxyMiddleware({
+    target: `${NOTIFICATION_SERVICE_URL}/notifications`,
+    changeOrigin: true,
+  })
+);
+
 const messageSocketProxy = createProxyMiddleware({
   target: `${MESSAGE_SERVICE_URL}/socket.io`,
   changeOrigin: true,
@@ -146,6 +155,14 @@ const messageSocketProxy = createProxyMiddleware({
 });
 
 app.use('/socket.io', messageSocketProxy);
+
+const notificationSocketProxy = createProxyMiddleware({
+  target: `${NOTIFICATION_SERVICE_URL}/notification-socket.io`,
+  changeOrigin: true,
+  ws: true,
+});
+
+app.use('/notification-socket.io', notificationSocketProxy);
 
 app.get('/health', (req, res) => {
   res.status(200).json({
@@ -155,6 +172,11 @@ app.get('/health', (req, res) => {
 });
 
 httpServer.on('upgrade', (req, socket, head) => {
+  if (req.url?.startsWith('/notification-socket.io')) {
+    notificationSocketProxy.upgrade(req, socket as Socket, head);
+    return;
+  }
+
   if (req.url?.startsWith('/socket.io')) {
     messageSocketProxy.upgrade(req, socket as Socket, head);
   }

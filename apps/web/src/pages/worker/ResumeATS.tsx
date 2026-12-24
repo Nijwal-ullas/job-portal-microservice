@@ -584,20 +584,6 @@ const ResumeATS = () => {
 
                     <button
                       type="button"
-                      onClick={() => setApplicationResumeId(resume.id)}
-                      className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
-                        applicationResumeId === resume.id
-                          ? 'bg-emerald-600 text-white'
-                          : 'border border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                      }`}
-                    >
-                      {applicationResumeId === resume.id
-                        ? 'Selected for applications'
-                        : 'Use for applications'}
-                    </button>
-
-                    <button
-                      type="button"
                       onClick={() => void handleViewResume(resume.id)}
                       className="rounded-lg bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"
                     >

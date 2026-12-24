@@ -11,6 +11,7 @@ import { MongoConversationRepository } from './infrastructure/repositories/Mongo
 import { HttpApplicationServiceClient } from './infrastructure/clients/HttpApplicationServiceClient.js';
 import { HttpAuthServiceClient } from './infrastructure/clients/HttpAuthServiceClient.js';
 import { HttpProfileServiceClient } from './infrastructure/clients/HttpProfileServiceClient.js';
+import { RabbitMQNotificationPublisher } from './infrastructure/clients/RabbitMQNotificationPublisher.js';
 
 import { GetOrCreateConversation } from './application/use-cases/GetOrCreateConversation.js';
 import { GetUserConversations } from './application/use-cases/GetUserConversations.js';
@@ -48,6 +49,7 @@ const conversationRepository = new MongoConversationRepository();
 const applicationServiceClient = new HttpApplicationServiceClient();
 const authServiceClient = new HttpAuthServiceClient();
 const profileServiceClient = new HttpProfileServiceClient();
+const notificationPublisher = new RabbitMQNotificationPublisher();
 
 const getOrCreateConversation = new GetOrCreateConversation(
   conversationRepository,
@@ -60,8 +62,11 @@ const getUserConversations = new GetUserConversations(
   profileServiceClient
 );
 
-const sendMessage = new SendMessage(messageRepository, conversationRepository);
-
+const sendMessage = new SendMessage(
+  messageRepository,
+  conversationRepository,
+  notificationPublisher
+);
 const getMessageHistory = new GetMessageHistory(messageRepository, conversationRepository);
 
 const markMessagesAsRead = new MarkMessagesAsRead(messageRepository, conversationRepository);
@@ -103,6 +108,7 @@ const PORT = Number(process.env.PORT) || 4060;
 
 const startServer = async (): Promise<void> => {
   await connectDatabase();
+  await notificationPublisher.connect();
 
   httpServer.listen(PORT, () => {
     console.log(`Message Service running on port ${PORT}`);
