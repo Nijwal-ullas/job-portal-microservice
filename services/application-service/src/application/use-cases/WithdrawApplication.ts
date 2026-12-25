@@ -31,6 +31,7 @@ export class WithdrawApplication {
       workerId: application.workerId,
       recruiterId: application.recruiterId,
       resumeUrl: application.resumeUrl,
+      atsResumeId: application.atsResumeId,
       coverLetter: application.coverLetter,
       status: 'WITHDRAWN',
     });

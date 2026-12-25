@@ -5,6 +5,7 @@ import { Application } from '../../domain/entities/Application.js';
 import type { ApplicationRepository } from '../../domain/repositories/ApplicationRepository.js';
 import type { JobServiceClient } from './ApplyForJob.js';
 import type { NotificationPublisher } from '../interfaces/NotificationPublisher.js';
+import { ApplicationError } from '../errors/ApplicationError.js';
 
 interface ChangeApplicationStatusInput {
   applicationId: string;
@@ -20,6 +21,9 @@ export class ChangeApplicationStatus {
   ) {}
 
   async execute(input: ChangeApplicationStatusInput): Promise<Application> {
+    if (!['SHORTLISTED', 'REJECTED', 'INTERVIEW', 'SELECTED'].includes(input.status)) {
+      throw new ApplicationError('Invalid application status', 400);
+    }
     const application = await this.applicationRepository.findById(input.applicationId);
 
     if (!application) {

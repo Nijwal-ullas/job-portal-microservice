@@ -47,6 +47,16 @@ const applicationSchema = new Schema<ApplicationDocument>(
   }
 );
 
+applicationSchema.index(
+  { workerId: 1, jobId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ['PENDING', 'SHORTLISTED', 'REJECTED', 'INTERVIEW', 'SELECTED'] },
+    },
+  }
+);
+
 export const ApplicationModel = mongoose.model<ApplicationDocument>(
   'Application',
   applicationSchema

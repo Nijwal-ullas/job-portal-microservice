@@ -18,6 +18,23 @@ export class Application {
   private constructor(private readonly props: ApplicationProps) {}
 
   static create(props: ApplicationProps) {
+    if (!props.id.trim()) {
+      throw new Error('Application ID is required');
+    }
+
+    const validStatuses: ApplicationStatus[] = [
+      'PENDING',
+      'SHORTLISTED',
+      'REJECTED',
+      'INTERVIEW',
+      'SELECTED',
+      'WITHDRAWN',
+    ];
+
+    if (!validStatuses.includes(props.status)) {
+      throw new Error('Invalid application status');
+    }
+
     if (!props.jobId.trim()) {
       throw new Error('Job ID is required');
     }
