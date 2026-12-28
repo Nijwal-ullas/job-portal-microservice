@@ -50,6 +50,10 @@ export class ApplyForJob {
       throw new Error('This job is not accepting applications');
     }
 
+    if (job.openings <= 0) {
+      throw new Error('No openings available for this job');
+    }
+
     const existingApplication = await this.applicationRepository.findByWorkerAndJob(
       input.workerId,
       input.jobId

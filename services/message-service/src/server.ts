@@ -12,6 +12,7 @@ import { HttpApplicationServiceClient } from './infrastructure/clients/HttpAppli
 import { HttpAuthServiceClient } from './infrastructure/clients/HttpAuthServiceClient.js';
 import { HttpProfileServiceClient } from './infrastructure/clients/HttpProfileServiceClient.js';
 import { RabbitMQNotificationPublisher } from './infrastructure/clients/RabbitMQNotificationPublisher.js';
+import { HttpJobServiceClient } from './infrastructure/clients/HttpJobServiceClient.js';
 
 import { GetOrCreateConversation } from './application/use-cases/GetOrCreateConversation.js';
 import { GetUserConversations } from './application/use-cases/GetUserConversations.js';
@@ -50,6 +51,7 @@ const applicationServiceClient = new HttpApplicationServiceClient();
 const authServiceClient = new HttpAuthServiceClient();
 const profileServiceClient = new HttpProfileServiceClient();
 const notificationPublisher = new RabbitMQNotificationPublisher();
+const jobServiceClient = new HttpJobServiceClient();
 
 const getOrCreateConversation = new GetOrCreateConversation(
   conversationRepository,
@@ -59,7 +61,8 @@ const getOrCreateConversation = new GetOrCreateConversation(
 const getUserConversations = new GetUserConversations(
   conversationRepository,
   authServiceClient,
-  profileServiceClient
+  profileServiceClient,
+  jobServiceClient
 );
 
 const sendMessage = new SendMessage(

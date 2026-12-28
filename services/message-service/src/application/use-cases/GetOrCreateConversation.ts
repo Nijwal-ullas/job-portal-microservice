@@ -38,9 +38,8 @@ export class GetOrCreateConversation {
       throw new MessageError('You are not authorized to access this application conversation', 403);
     }
 
-    const existingConversation = await this.conversationRepository.findByParticipants(
-      application.workerId,
-      application.recruiterId
+    const existingConversation = await this.conversationRepository.findByApplicationId(
+      application.applicationId
     );
 
     if (existingConversation) {

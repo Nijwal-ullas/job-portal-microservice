@@ -17,7 +17,6 @@ const conversationSchema = new Schema<IConversationDocument>(
     applicationId: {
       type: String,
       required: true,
-      index: true,
     },
     jobId: {
       type: String,
@@ -51,7 +50,7 @@ const conversationSchema = new Schema<IConversationDocument>(
   }
 );
 
-conversationSchema.index({ workerId: 1, recruiterId: 1 }, { unique: true });
+conversationSchema.index({ applicationId: 1 }, { unique: true });
 
 conversationSchema.index({ workerId: 1, lastMessageAt: -1 });
 conversationSchema.index({ recruiterId: 1, lastMessageAt: -1 });

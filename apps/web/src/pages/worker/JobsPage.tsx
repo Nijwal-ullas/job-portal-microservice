@@ -269,7 +269,9 @@ const JobsPage = () => {
     } catch (error) {
       console.error('Failed to fetch company details:', error);
 
-      setCompanyError(getErrorMessage(error, 'Unable to load company details. Please try again.'));
+      setCompanyError(
+        'Company profile is currently unavailable. It may be awaiting verification or approval.'
+      );
     } finally {
       setCompanyLoading(false);
     }

@@ -14,6 +14,10 @@ export class GetPublicRecruiterProfile {
       throw new Error('Recruiter profile not found');
     }
 
+    if (profile.approvalStatus !== 'APPROVED') {
+      throw new Error('Recruiter profile is not publicly available');
+    }
+
     return {
       userId: profile.userId,
       companyName: profile.companyName,

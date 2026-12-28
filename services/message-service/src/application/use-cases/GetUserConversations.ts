@@ -2,12 +2,14 @@ import type { ConversationRepository } from '../../domain/repositories/Conversat
 import type { Conversation } from '../../domain/entities/Conversation.js';
 import type { HttpAuthServiceClient } from '../../infrastructure/clients/HttpAuthServiceClient.js';
 import type { HttpProfileServiceClient } from '../../infrastructure/clients/HttpProfileServiceClient.js';
+import type { HttpJobServiceClient } from '../../infrastructure/clients/HttpJobServiceClient.js';
 
 import { MessageError } from '../errors/MessageError.js';
 
 interface ConversationWithParticipant extends Conversation {
   participantName: string;
   participantCompany?: string;
+  jobTitle: string;
 }
 
 interface GetUserConversationsInput {
@@ -19,7 +21,8 @@ export class GetUserConversations {
   constructor(
     private readonly conversationRepository: ConversationRepository,
     private readonly authServiceClient: HttpAuthServiceClient,
-    private readonly profileServiceClient: HttpProfileServiceClient
+    private readonly profileServiceClient: HttpProfileServiceClient,
+    private readonly jobServiceClient: HttpJobServiceClient
   ) {}
 
   async execute(input: GetUserConversationsInput): Promise<ConversationWithParticipant[]> {
@@ -34,20 +37,26 @@ export class GetUserConversations {
     return Promise.all(
       conversations.map(async (conversation) => {
         if (role === 'WORKER') {
-          const recruiter = await this.profileServiceClient.getRecruiterByUserId(
-            conversation.recruiterId
-          );
+          const [recruiter, job] = await Promise.all([
+            this.profileServiceClient.getRecruiterByUserId(conversation.recruiterId),
+            this.jobServiceClient.getJobById(conversation.jobId),
+          ]);
 
           return Object.assign(conversation, {
             participantName: recruiter?.recruiterName ?? 'Recruiter',
             participantCompany: recruiter?.companyName,
+            jobTitle: job?.jobTitle ?? 'Job unavailable',
           });
         }
 
-        const worker = await this.authServiceClient.getUserById(conversation.workerId);
+        const [worker, job] = await Promise.all([
+          this.authServiceClient.getUserById(conversation.workerId),
+          this.jobServiceClient.getJobById(conversation.jobId),
+        ]);
 
         return Object.assign(conversation, {
           participantName: worker?.name ?? 'Worker',
+          jobTitle: job?.jobTitle ?? 'Job unavailable',
         });
       })
     );

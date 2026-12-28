@@ -21,6 +21,7 @@ import {
 
 import {
   getAllWorkers,
+  getAllRecruiters,
   getWorkerProfileByUserId,
   getWorkerApplicationsByUserId,
   getJobById,
@@ -34,8 +35,6 @@ import type {
   AdminJob,
   WorkerAccountStatus,
 } from '../../services/adminService';
-
-import { getPublicRecruiterProfile } from '../../services/profileService';
 
 interface ApplicationWithDetails extends AdminWorkerApplication {
   job?: AdminJob | null;
@@ -80,11 +79,11 @@ function WorkerDetails() {
 
         setWorker(selectedWorker);
 
-        const [workerProfile, workerApplications] = await Promise.all([
+        const [workerProfile, workerApplications, recruiters] = await Promise.all([
           getWorkerProfileByUserId(id).catch(() => null),
           getWorkerApplicationsByUserId(id).catch(() => []),
+          getAllRecruiters(),
         ]);
-
         setProfile(workerProfile);
 
         const enrichedApplications = await Promise.all(
@@ -106,12 +105,9 @@ function WorkerDetails() {
               typeof application.recruiterId === 'string' ? application.recruiterId.trim() : '';
 
             if (recruiterId) {
-              try {
-                const recruiter = await getPublicRecruiterProfile(recruiterId);
-                companyName = recruiter?.companyName ?? 'Company unavailable';
-              } catch {
-                companyName = 'Company unavailable';
-              }
+              const recruiter = recruiters.find((item) => item.userId === recruiterId);
+
+              companyName = recruiter?.companyName ?? 'Company unavailable';
             }
 
             return {

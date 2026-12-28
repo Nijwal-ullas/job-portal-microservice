@@ -6,6 +6,7 @@ export interface Conversation {
   id: string;
   applicationId: string;
   jobId: string;
+  jobTitle: string;
   workerId: string;
   recruiterId: string;
   participantName: string;
@@ -59,18 +60,21 @@ export const getMyConversations = async (): Promise<Conversation[]> => {
       const extra = item as {
         participantName?: string;
         participantCompany?: string;
+        jobTitle?: string;
       };
 
       return {
         ...conversation,
         participantName: extra.participantName ?? 'Unknown',
         participantCompany: extra.participantCompany,
+        jobTitle: extra.jobTitle ?? conversation.jobTitle ?? 'Job unavailable',
       };
     }
 
     return {
       ...conversation,
       participantName: 'Unknown',
+      jobTitle: conversation.jobTitle ?? 'Job unavailable',
     };
   });
 };

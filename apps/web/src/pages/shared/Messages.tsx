@@ -6,8 +6,8 @@ import {
   ArrowLeft,
   Check,
   CheckCheck,
+  Copy,
   MessageCircle,
-  MoreVertical,
   Search,
   Send,
   UserRound,
@@ -89,6 +89,8 @@ const Messages = () => {
 
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
 
+  const [copiedApplicationId, setCopiedApplicationId] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -106,6 +108,7 @@ const Messages = () => {
         conversation.participantName.toLowerCase().includes(term) ||
         (conversation.participantCompany ?? '').toLowerCase().includes(term) ||
         otherUserId.toLowerCase().includes(term) ||
+        conversation.jobTitle.toLowerCase().includes(term) ||
         conversation.jobId.toLowerCase().includes(term) ||
         conversation.applicationId.toLowerCase().includes(term) ||
         (conversation.lastMessage ?? '').toLowerCase().includes(term)
@@ -146,71 +149,65 @@ const Messages = () => {
   const openConversation = (conversation: Conversation) => {
     setSelectedConversation(conversation);
     setMobileChatOpen(true);
+    setCopiedApplicationId(false);
   };
 
+  const lastAppliedRequestedConversationId = useRef<string | null>(null);
+
   useEffect(() => {
-    if (loadingConversations || !requestedConversationId) {
+    if (loadingConversations) return;
+
+    if (!requestedConversationId) {
+      lastAppliedRequestedConversationId.current = null;
+      return;
+    }
+
+    if (lastAppliedRequestedConversationId.current === requestedConversationId) {
       return;
     }
 
     const conversation = conversations.find((item) => item.id === requestedConversationId);
 
-    if (!conversation || selectedConversation?.id === conversation.id) {
-      return;
-    }
+    if (!conversation) return;
+
+    lastAppliedRequestedConversationId.current = requestedConversationId;
 
     void Promise.resolve().then(() => {
       setSelectedConversation(conversation);
       setMobileChatOpen(true);
     });
-  }, [conversations, loadingConversations, requestedConversationId, selectedConversation?.id]);
+  }, [conversations, loadingConversations, requestedConversationId]);
 
   useEffect(() => {
-    if (!selectedConversation || !messageSocket) return;
+    if (!selectedConversation) return;
 
     let cancelled = false;
-
     const conversationId = selectedConversation.id;
 
-    messageSocket.emit('conversation:join', conversationId, (result: unknown) => {
-      const response = result as {
-        success?: boolean;
-        message?: string;
-      };
-
-      if (!response?.success) {
-        console.error('Unable to join conversation:', response?.message);
-
-        if (!cancelled) {
-          setError(response?.message || 'Unable to join conversation.');
-        }
-      }
-    });
-
     const fetchMessages = async () => {
-      setLoadingMessages(true);
-      setMessages([]);
-
       try {
+        setLoadingMessages(true);
+        setError('');
+
+        if (messageSocket?.connected) {
+          messageSocket.emit('conversation:join', conversationId);
+        }
+
         const result = await getMessageHistory(conversationId, 50);
 
         if (cancelled) return;
 
         setMessages(result.messages);
-        setError('');
 
-        await markMessagesAsRead(conversationId);
-
-        if (!cancelled) {
-          messageSocket.emit('message:read', {
-            conversationId,
-          });
-        }
+        void markMessagesAsRead(conversationId).catch((err) => {
+          console.error('Unable to mark messages as read:', err);
+        });
       } catch (err) {
         if (cancelled) return;
 
         console.error('Failed to load message history:', err);
         setError('Unable to load messages. Please try again.');
+        setMessages([]);
       } finally {
         if (!cancelled) {
           setLoadingMessages(false);
@@ -218,12 +215,12 @@ const Messages = () => {
       }
     };
 
-    void Promise.resolve().then(fetchMessages);
+    void fetchMessages();
 
     return () => {
       cancelled = true;
     };
-  }, [selectedConversation, messageSocket]);
+  }, [messageSocket, selectedConversation]);
 
   useEffect(() => {
     if (!messageSocket) return;
@@ -362,6 +359,23 @@ const Messages = () => {
     );
   };
 
+  const handleCopyApplicationId = async () => {
+    if (!selectedConversation) return;
+
+    try {
+      await navigator.clipboard.writeText(selectedConversation.applicationId);
+
+      setCopiedApplicationId(true);
+
+      window.setTimeout(() => {
+        setCopiedApplicationId(false);
+      }, 2000);
+    } catch (err) {
+      console.error('Unable to copy application ID:', err);
+      setError('Unable to copy application ID.');
+    }
+  };
+
   const otherParticipantRole = isWorker ? 'Recruiter' : 'Candidate';
 
   const layoutContent = (
@@ -393,7 +407,7 @@ const Messages = () => {
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search conversations..."
+                placeholder="Search name, company or job..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
               />
             </div>
@@ -457,11 +471,25 @@ const Messages = () => {
                         </span>
                       </div>
 
-                      <p className="mt-1 truncate text-xs text-slate-500">
-                        {conversation.participantCompany || otherParticipantRole}
+                      {isWorker && conversation.participantCompany && (
+                        <p className="mt-1 truncate text-xs text-slate-500">
+                          {conversation.participantCompany}
+                        </p>
+                      )}
+
+                      {!isWorker && (
+                        <p className="mt-1 truncate text-xs text-slate-500">Candidate</p>
+                      )}
+
+                      <p className="mt-2 truncate text-xs font-semibold text-blue-700">
+                        {conversation.jobTitle || 'Job unavailable'}
                       </p>
 
                       <p className="mt-1 truncate text-xs text-slate-500">
+                        Application: {conversation.applicationId}
+                      </p>
+
+                      <p className="mt-2 truncate text-xs text-slate-500">
                         {conversation.lastMessage || 'Start your conversation'}
                       </p>
                     </div>
@@ -530,7 +558,13 @@ const Messages = () => {
                   </h2>
 
                   <p className="mt-0.5 truncate text-xs text-slate-500">
-                    {selectedConversation.participantCompany || otherParticipantRole}
+                    {isWorker
+                      ? selectedConversation.participantCompany || 'Recruiter'
+                      : 'Candidate'}
+                  </p>
+
+                  <p className="mt-1 truncate text-xs font-semibold text-blue-700">
+                    {selectedConversation.jobTitle || 'Job unavailable'}
                   </p>
                 </div>
 
@@ -540,6 +574,7 @@ const Messages = () => {
                       selectedConversation.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-slate-400'
                     }`}
                   />
+
                   {selectedConversation.status === 'ACTIVE'
                     ? 'Active conversation'
                     : 'Closed conversation'}
@@ -555,25 +590,33 @@ const Messages = () => {
                     <span>View Applicant</span>
                   </button>
                 )}
-
-                <button
-                  type="button"
-                  title="Conversation details"
-                  className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                >
-                  <MoreVertical size={20} />
-                </button>
               </div>
 
               <div className="border-b border-blue-100 bg-blue-50/70 px-5 py-3">
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-blue-800">
+                <div className="flex flex-col gap-2 text-xs text-blue-800 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
                   <span>
-                    <strong>Job ID:</strong> {selectedConversation.jobId}
+                    <strong>Job:</strong> {selectedConversation.jobTitle || 'Job unavailable'}
                   </span>
 
-                  <span>
-                    <strong>Application:</strong> {selectedConversation.applicationId.slice(-8)}
-                  </span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 break-all">
+                      <strong>Application ID:</strong> {selectedConversation.applicationId}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={handleCopyApplicationId}
+                      title="Copy application ID"
+                      aria-label="Copy application ID"
+                      className="shrink-0 rounded-md p-1.5 text-blue-700 transition hover:bg-blue-100"
+                    >
+                      <Copy size={14} />
+                    </button>
+
+                    {copiedApplicationId && (
+                      <span className="shrink-0 font-medium text-emerald-700">Copied</span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -704,7 +747,9 @@ const Messages = () => {
         <div className="space-y-5">
           <div>
             <p className="text-sm font-medium text-blue-600">Communication</p>
+
             <h1 className="mt-1 text-2xl font-bold text-slate-900">Messages</h1>
+
             <p className="mt-1 text-sm text-slate-500">
               Stay connected with recruiters throughout your job journey.
             </p>
@@ -727,7 +772,9 @@ const Messages = () => {
       <div className="space-y-5">
         <div>
           <p className="text-sm font-medium text-blue-600">Communication</p>
+
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Messages</h1>
+
           <p className="mt-1 text-sm text-slate-500">
             Communicate with candidates and coordinate your hiring process.
           </p>

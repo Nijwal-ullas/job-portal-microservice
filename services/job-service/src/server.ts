@@ -61,6 +61,48 @@ const jobRoutes = createJobRoutes(jobController, authenticate);
 
 app.use('/jobs', jobRoutes);
 
+app.get('/internal/jobs/:jobId/details', async (req, res) => {
+  try {
+    const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
+    const suppliedSecret = req.headers['x-internal-service-secret'];
+
+    if (!internalSecret || suppliedSecret !== internalSecret) {
+      res.status(403).json({
+        success: false,
+        message: 'Internal service authorization failed',
+      });
+      return;
+    }
+
+    const jobId = req.params.jobId;
+
+    if (typeof jobId !== 'string' || !jobId.trim()) {
+      res.status(400).json({
+        success: false,
+        message: 'Valid job ID is required',
+      });
+      return;
+    }
+
+    const job = await getJobById.execute(jobId);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        id: job.id,
+        title: job.title,
+      },
+    });
+  } catch (error) {
+    console.error('Internal job details retrieval error:', error);
+
+    res.status(500).json({
+      success: false,
+      message: 'Unable to retrieve job details',
+    });
+  }
+});
+
 app.get('/health', (_req, res) => {
   res.status(200).json({
     success: true,

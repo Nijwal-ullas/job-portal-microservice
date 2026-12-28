@@ -15,20 +15,32 @@ export interface AtsScoreResult {
 
 export class CalculateAtsScore {
   execute(analysis: ResumeAnalysis): AtsScoreResult {
+    const hasValue = (value: string | null | undefined): boolean =>
+      typeof value === 'string' && value.trim().length > 0;
+
+    const countUniqueEntries = (entries: string[]): number => {
+      const normalized = entries.filter(hasValue).map((entry) => entry.trim().toLowerCase());
+
+      return new Set(normalized).size;
+    };
+
     const breakdown = {
-      contactInformation: (analysis.email ? 5 : 0) + (analysis.phone ? 5 : 0),
+      contactInformation: (hasValue(analysis.email) ? 5 : 0) + (hasValue(analysis.phone) ? 5 : 0),
 
-      professionalSummary: analysis.professionalSummary.trim().length >= 50 ? 10 : 0,
+      professionalSummary:
+        hasValue(analysis.professionalSummary) && analysis.professionalSummary.trim().length >= 50
+          ? 10
+          : 0,
 
-      skills: Math.min(30, analysis.skills.length * 3),
+      skills: Math.min(30, countUniqueEntries(analysis.skills) * 3),
 
-      experience: Math.min(25, analysis.experience.length * 10),
+      experience: Math.min(25, countUniqueEntries(analysis.experience) * 10),
 
-      education: analysis.education.length > 0 ? 10 : 0,
+      education: countUniqueEntries(analysis.education) > 0 ? 10 : 0,
 
-      projects: Math.min(10, analysis.projects.length * 5),
+      projects: Math.min(10, countUniqueEntries(analysis.projects) * 5),
 
-      certifications: Math.min(5, analysis.certifications.length * 2.5),
+      certifications: Math.min(5, countUniqueEntries(analysis.certifications) * 2.5),
     };
 
     const totalScore = Math.round(
@@ -36,7 +48,7 @@ export class CalculateAtsScore {
     );
 
     return {
-      totalScore: Math.min(100, totalScore),
+      totalScore: Math.min(100, Math.max(0, totalScore)),
       breakdown,
     };
   }

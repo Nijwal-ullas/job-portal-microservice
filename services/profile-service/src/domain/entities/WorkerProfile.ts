@@ -23,8 +23,16 @@ export class WorkerProfile {
       throw new Error('Professional title is required');
     }
 
+    if (!Number.isFinite(props.experience)) {
+      throw new Error('Experience must be a valid number');
+    }
+
     if (props.experience < 0) {
       throw new Error('Experience cannot be negative');
+    }
+
+    if (props.experience > 20) {
+      throw new Error('Experience cannot exceed 20 years');
     }
 
     return new WorkerProfile({
