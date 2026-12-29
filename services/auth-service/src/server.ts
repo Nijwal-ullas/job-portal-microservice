@@ -23,14 +23,19 @@ import { ResendRegistrationOtp } from './application/use-cases/ResendRegistratio
 import { ForgotPassword } from './application/use-cases/ForgotPassword.js';
 import { VerifyResetOtp } from './application/use-cases/VerifyResetOtp.js';
 import { ResetPassword } from './application/use-cases/ResetPassword.js';
+import { GetInternalUserStatus } from './application/use-cases/GetInternalUserStatus.js';
+import { GetActiveAdmins } from './application/use-cases/GetActiveAdmins.js';
 
 import { AuthController } from './presentation/controllers/AuthController.js';
 import { AdminWorkerController } from './presentation/controllers/AdminWorkerController.js';
+import { InternalUserController } from './presentation/controllers/InternalUserController.js';
 
 import { createAuthRoutes } from './presentation/routes/AuthRoutes.js';
 import { createAdminWorkerRoutes } from './presentation/routes/AdminWorkerRoutes.js';
+import { createInternalUserRoutes } from './presentation/routes/InternalUserRoutes.js';
 
 import { createAuthenticateMiddleware } from './presentation/middlewares/authenticate.js';
+import { createAuthenticateInternalServiceMiddleware } from './presentation/middlewares/authenticateInternalService.js';
 
 dotenv.config();
 
@@ -52,6 +57,10 @@ const otpService = new OtpService();
 const emailService = new EmailService();
 
 const authenticate = createAuthenticateMiddleware(tokenService);
+
+const authenticateInternalService = createAuthenticateInternalServiceMiddleware(
+  process.env.INTERNAL_SERVICE_SECRET
+);
 
 const requestRegistrationOtp = new RequestRegistrationOtp(
   userRepository,
@@ -79,11 +88,8 @@ const refreshAccessToken = new RefreshAccessToken(
 );
 
 const logoutUser = new LogoutUser(refreshTokenRepository, refreshTokenHasher);
-
 const resendRegistrationOtp = new ResendRegistrationOtp(otpRepository, otpService, emailService);
-
 const forgotPassword = new ForgotPassword(userRepository, otpRepository, otpService, emailService);
-
 const verifyResetOtp = new VerifyResetOtp(otpRepository, otpService);
 
 const resetPassword = new ResetPassword(
@@ -107,91 +113,19 @@ const authController = new AuthController(
 );
 
 const getAllWorkers = new GetAllWorkers(userRepository);
-
 const updateWorkerAccountStatus = new UpdateWorkerAccountStatus(userRepository);
-
 const adminWorkerController = new AdminWorkerController(getAllWorkers, updateWorkerAccountStatus);
+const getInternalUserStatus = new GetInternalUserStatus(userRepository);
+const getActiveAdmins = new GetActiveAdmins(userRepository);
+
+const internalUserController = new InternalUserController(getInternalUserStatus, getActiveAdmins);
 
 app.use('/auth', createAuthRoutes(authController, authenticate));
-
 app.use('/auth/admin', createAdminWorkerRoutes(adminWorkerController, authenticate));
-
-app.get('/internal/users/:userId/status', async (req, res) => {
-  try {
-    const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
-    const providedSecret = req.headers['x-internal-service-secret'];
-
-    if (!internalSecret || providedSecret !== internalSecret) {
-      res.status(401).json({
-        success: false,
-        message: 'Unauthorized internal service request',
-      });
-      return;
-    }
-
-    const user = await userRepository.findById(req.params.userId);
-
-    if (!user) {
-      res.status(404).json({
-        success: false,
-        message: 'User not found',
-      });
-      return;
-    }
-
-    res.status(200).json({
-      success: true,
-      data: {
-        userId: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        accountStatus: user.accountStatus,
-      },
-    });
-  } catch {
-    res.status(500).json({
-      success: false,
-      message: 'Unable to verify account status',
-    });
-  }
-});
-
-app.get('/internal/users/admins', async (req, res) => {
-  try {
-    const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
-    const providedSecret = req.headers['x-internal-service-secret'];
-
-    if (!internalSecret || providedSecret !== internalSecret) {
-      res.status(401).json({
-        success: false,
-        message: 'Unauthorized internal service request',
-      });
-      return;
-    }
-
-    const admins = await userRepository.findAllByRole('ADMIN');
-
-    const activeAdmins = admins
-      .filter((admin) => admin.accountStatus === 'ACTIVE')
-      .map((admin) => ({
-        userId: admin.id,
-      }));
-
-    res.status(200).json({
-      success: true,
-      data: activeAdmins,
-    });
-  } catch (error) {
-    console.error('Internal admin lookup error:', error);
-
-    res.status(500).json({
-      success: false,
-      message: 'Unable to retrieve admin users',
-    });
-  }
-});
-
+app.use(
+  '/internal/users',
+  createInternalUserRoutes(internalUserController, authenticateInternalService)
+);
 app.get('/health', (_req, res) => {
   res.status(200).json({
     success: true,

@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
-import type { TokenService } from '../../application/interfaces/TokenService.js';
+import type { AccessTokenVerifier } from '../../application/interfaces/AccessTokenVerifier.js';
 
-export const createAuthenticateMiddleware = (tokenService: TokenService): RequestHandler => {
+export const createAuthenticateMiddleware = (tokenService: AccessTokenVerifier): RequestHandler => {
   return (req, res, next) => {
     try {
       const authHeader = req.headers.authorization;
