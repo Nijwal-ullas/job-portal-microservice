@@ -1,9 +1,7 @@
 import { InterviewSession } from '../../domain/entities/InterviewSession.js';
-
 import { determineInterviewDifficulty } from '../../domain/entities/InterviewQuestion.js';
 
 import type { InterviewSessionRepository } from '../../domain/repositories/InterviewSessionRepository.js';
-
 import type { InterviewQuestionGenerator } from '../../domain/repositories/InterviewQuestionGenerator.js';
 
 import type {
@@ -117,13 +115,17 @@ Work mode: ${job.workMode}
         resumed: false,
       };
     } catch (error) {
-      const existing = await this.sessionRepository.findByApplicationId(applicationId);
+      try {
+        const existing = await this.sessionRepository.findByApplicationId(applicationId);
 
-      if (existing) {
-        return {
-          session: existing,
-          resumed: true,
-        };
+        if (existing) {
+          return {
+            session: existing,
+            resumed: true,
+          };
+        }
+      } catch {
+        // Preserve the original save error if the recovery lookup fails.
       }
 
       throw error;
