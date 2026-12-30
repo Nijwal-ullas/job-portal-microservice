@@ -1,3 +1,4 @@
+import type { AuthUserDirectory } from '../../application/interfaces/AuthUserDirectory.js';
 export interface AuthUserDetails {
   userId: string;
   name: string;
@@ -16,7 +17,7 @@ interface AuthUserResponse {
   };
 }
 
-export class HttpAuthServiceClient {
+export class HttpAuthServiceClient implements AuthUserDirectory {
   async getUserById(userId: string): Promise<AuthUserDetails | null> {
     const baseUrl = process.env.AUTH_SERVICE_URL;
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET;

@@ -1,3 +1,4 @@
+import type { JobDetailsReader } from '../../application/interfaces/JobDetailsReader.js';
 export interface JobDetails {
   jobId: string;
   jobTitle: string;
@@ -11,7 +12,7 @@ interface JobDetailsResponse {
   };
 }
 
-export class HttpJobServiceClient {
+export class HttpJobServiceClient implements JobDetailsReader {
   async getJobById(jobId: string): Promise<JobDetails | null> {
     const baseUrl = process.env.JOB_SERVICE_URL;
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET;

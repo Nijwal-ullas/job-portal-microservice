@@ -1,3 +1,4 @@
+import type { ApplicationAccessVerifier } from '../../application/interfaces/ApplicationAccessVerifier.js';
 export interface ApplicationAccess {
   applicationId: string;
   jobId: string;
@@ -18,7 +19,7 @@ interface ApplicationAccessResponse {
   };
 }
 
-export class HttpApplicationServiceClient {
+export class HttpApplicationServiceClient implements ApplicationAccessVerifier {
   async verifyApplicationAccess(
     applicationId: string,
     userId: string

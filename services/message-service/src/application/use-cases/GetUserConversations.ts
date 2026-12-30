@@ -1,8 +1,8 @@
 import type { ConversationRepository } from '../../domain/repositories/ConversationRepository.js';
 import type { Conversation } from '../../domain/entities/Conversation.js';
-import type { HttpAuthServiceClient } from '../../infrastructure/clients/HttpAuthServiceClient.js';
-import type { HttpProfileServiceClient } from '../../infrastructure/clients/HttpProfileServiceClient.js';
-import type { HttpJobServiceClient } from '../../infrastructure/clients/HttpJobServiceClient.js';
+import type { AuthUserDirectory } from '../../application/interfaces/AuthUserDirectory.js';
+import type { RecruiterProfileReader } from '../../application/interfaces/RecruiterProfileReader.js';
+import type { JobDetailsReader } from '../../application/interfaces/JobDetailsReader.js';
 
 import { MessageError } from '../errors/MessageError.js';
 
@@ -20,9 +20,9 @@ interface GetUserConversationsInput {
 export class GetUserConversations {
   constructor(
     private readonly conversationRepository: ConversationRepository,
-    private readonly authServiceClient: HttpAuthServiceClient,
-    private readonly profileServiceClient: HttpProfileServiceClient,
-    private readonly jobServiceClient: HttpJobServiceClient
+    private readonly authServiceClient: AuthUserDirectory,
+    private readonly profileServiceClient: RecruiterProfileReader,
+    private readonly jobServiceClient: JobDetailsReader
   ) {}
 
   async execute(input: GetUserConversationsInput): Promise<ConversationWithParticipant[]> {

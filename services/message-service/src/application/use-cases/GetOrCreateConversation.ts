@@ -1,6 +1,8 @@
 import type { ConversationRepository } from '../../domain/repositories/ConversationRepository.js';
-import type { ApplicationAccess } from '../../infrastructure/clients/HttpApplicationServiceClient.js';
-import type { HttpApplicationServiceClient } from '../../infrastructure/clients/HttpApplicationServiceClient.js';
+import type {
+  ApplicationAccess,
+  ApplicationAccessVerifier,
+} from '../../application/interfaces/ApplicationAccessVerifier.js';
 
 import { Conversation } from '../../domain/entities/Conversation.js';
 import { MessageError } from '../errors/MessageError.js';
@@ -13,7 +15,7 @@ interface GetOrCreateConversationInput {
 export class GetOrCreateConversation {
   constructor(
     private readonly conversationRepository: ConversationRepository,
-    private readonly applicationServiceClient: HttpApplicationServiceClient
+    private readonly applicationServiceClient: ApplicationAccessVerifier
   ) {}
 
   async execute(input: GetOrCreateConversationInput): Promise<Conversation> {

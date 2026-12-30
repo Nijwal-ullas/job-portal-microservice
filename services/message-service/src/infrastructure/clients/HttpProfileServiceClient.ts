@@ -1,3 +1,4 @@
+import type { RecruiterProfileReader } from '../../application/interfaces/RecruiterProfileReader.js';
 export interface RecruiterProfileDetails {
   userId: string;
   recruiterName: string;
@@ -9,7 +10,7 @@ interface RecruiterProfileResponse {
   data?: RecruiterProfileDetails;
 }
 
-export class HttpProfileServiceClient {
+export class HttpProfileServiceClient implements RecruiterProfileReader {
   async getRecruiterByUserId(userId: string): Promise<RecruiterProfileDetails | null> {
     const baseUrl = process.env.PROFILE_SERVICE_URL;
     const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
