@@ -3,7 +3,6 @@ import dotenv from 'dotenv';
 
 import { connectDatabase } from './infrastructure/database/connection.js';
 import { MongoJobRepository } from './infrastructure/repositories/MongoJobRepository.js';
-// import { HttpApplicationServiceClient } from './infrastructure/clients/HttpApplicationServiceClient.js';
 
 import { CreateJob } from './application/use-cases/CreateJob.js';
 import { GetJobById } from './application/use-cases/GetJobById.js';
@@ -18,8 +17,13 @@ import { AdminArchiveJob } from './application/use-cases/AdminArchiveJob.js';
 import { AdminRestoreJob } from './application/use-cases/AdminRestoreJob.js';
 
 import { JobController } from './presentation/controllers/JobController.js';
+import { InternalJobController } from './presentation/controllers/InternalJobController.js';
+
 import { authenticate } from './presentation/middlewares/authenticate.js';
+import { authenticateInternalService } from './presentation/middlewares/authenticateInternalService.js';
+
 import { createJobRoutes } from './presentation/routes/JobRoutes.js';
+import { createInternalJobRoutes } from './presentation/routes/InternalJobRoutes.js';
 
 dotenv.config();
 
@@ -28,8 +32,6 @@ const app = express();
 app.use(express.json());
 
 const jobRepository = new MongoJobRepository();
-
-// const applicationServiceClient = new HttpApplicationServiceClient();
 
 const createJob = new CreateJob(jobRepository);
 const getJobById = new GetJobById(jobRepository);
@@ -57,51 +59,17 @@ const jobController = new JobController(
   adminRestoreJob
 );
 
+const internalJobController = new InternalJobController(getJobById);
+
 const jobRoutes = createJobRoutes(jobController, authenticate);
 
+const internalJobRoutes = createInternalJobRoutes(
+  internalJobController,
+  authenticateInternalService
+);
+
 app.use('/jobs', jobRoutes);
-
-app.get('/internal/jobs/:jobId/details', async (req, res) => {
-  try {
-    const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
-    const suppliedSecret = req.headers['x-internal-service-secret'];
-
-    if (!internalSecret || suppliedSecret !== internalSecret) {
-      res.status(403).json({
-        success: false,
-        message: 'Internal service authorization failed',
-      });
-      return;
-    }
-
-    const jobId = req.params.jobId;
-
-    if (typeof jobId !== 'string' || !jobId.trim()) {
-      res.status(400).json({
-        success: false,
-        message: 'Valid job ID is required',
-      });
-      return;
-    }
-
-    const job = await getJobById.execute(jobId);
-
-    res.status(200).json({
-      success: true,
-      data: {
-        id: job.id,
-        title: job.title,
-      },
-    });
-  } catch (error) {
-    console.error('Internal job details retrieval error:', error);
-
-    res.status(500).json({
-      success: false,
-      message: 'Unable to retrieve job details',
-    });
-  }
-});
+app.use('/internal/jobs', internalJobRoutes);
 
 app.get('/health', (_req, res) => {
   res.status(200).json({
