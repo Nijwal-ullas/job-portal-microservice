@@ -112,4 +112,13 @@ export class MongoApplicationRepository implements ApplicationRepository {
 
     return documents.map((document) => this.toDomain(document));
   }
+
+  async existsByRecruiterAndWorker(recruiterId: string, workerId: string): Promise<boolean> {
+    const application = await ApplicationModel.exists({
+      recruiterId,
+      workerId,
+    });
+
+    return application !== null;
+  }
 }

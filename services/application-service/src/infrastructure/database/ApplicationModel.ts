@@ -57,6 +57,8 @@ applicationSchema.index(
   }
 );
 
+applicationSchema.index({ recruiterId: 1, workerId: 1 });
+
 export const ApplicationModel = mongoose.model<ApplicationDocument>(
   'Application',
   applicationSchema

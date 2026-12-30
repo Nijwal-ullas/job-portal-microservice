@@ -13,6 +13,8 @@ export interface ApplicationRepository {
 
   findByWorkerAndJob(workerId: string, jobId: string): Promise<Application | null>;
 
+  existsByRecruiterAndWorker(recruiterId: string, workerId: string): Promise<boolean>;
+
   update(application: Application): Promise<Application>;
 
   delete(id: string): Promise<void>;
