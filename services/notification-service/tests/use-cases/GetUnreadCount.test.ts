@@ -40,6 +40,18 @@ describe('GetUnreadCount', () => {
     expect(repository.countUnread).not.toHaveBeenCalled();
   });
 
+  it('should reject a whitespace-only user ID', async () => {
+    await expect(useCase.execute('   ')).rejects.toThrow('User ID is required');
+
+    expect(repository.countUnread).not.toHaveBeenCalled();
+  });
+
+  it('should trim the user ID before calling the repository', async () => {
+    await useCase.execute(' user-123 ');
+
+    expect(repository.countUnread).toHaveBeenCalledWith('user-123');
+  });
+
   it('should propagate repository errors', async () => {
     vi.mocked(repository.countUnread).mockRejectedValue(new Error('Database connection failed'));
 

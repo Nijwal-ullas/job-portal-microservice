@@ -70,6 +70,44 @@ describe('GetNotifications', () => {
     expect(result).toEqual(emptyResult);
   });
 
+  it('should reject a whitespace-only user ID', async () => {
+    await expect(useCase.execute('   ')).rejects.toThrow('User ID is required');
+
+    expect(repository.findByUser).not.toHaveBeenCalled();
+  });
+
+  it('should reject an invalid page number', async () => {
+    await expect(useCase.execute('user-123', 0, 20)).rejects.toThrow(
+      'Page must be a positive integer'
+    );
+
+    expect(repository.findByUser).not.toHaveBeenCalled();
+  });
+
+  it('should reject a fractional page number', async () => {
+    await expect(useCase.execute('user-123', 1.5, 20)).rejects.toThrow(
+      'Page must be a positive integer'
+    );
+
+    expect(repository.findByUser).not.toHaveBeenCalled();
+  });
+
+  it('should reject a limit greater than 100', async () => {
+    await expect(useCase.execute('user-123', 1, 101)).rejects.toThrow(
+      'Limit must be an integer between 1 and 100'
+    );
+
+    expect(repository.findByUser).not.toHaveBeenCalled();
+  });
+
+  it('should reject a zero limit', async () => {
+    await expect(useCase.execute('user-123', 1, 0)).rejects.toThrow(
+      'Limit must be an integer between 1 and 100'
+    );
+
+    expect(repository.findByUser).not.toHaveBeenCalled();
+  });
+
   it('should propagate repository errors', async () => {
     vi.mocked(repository.findByUser).mockRejectedValue(new Error('Database connection failed'));
 

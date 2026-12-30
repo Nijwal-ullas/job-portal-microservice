@@ -1,17 +1,24 @@
 import type { NotificationRepository } from '../../domain/repositories/NotificationRepository.js';
+import { NotificationError } from '../errors/NotificationError.js';
 
 export class DeleteNotification {
   constructor(private readonly notificationRepository: NotificationRepository) {}
 
   async execute(notificationId: string, userId: string): Promise<void> {
-    if (!notificationId || !userId) {
-      throw new Error('Notification ID and user ID are required');
+    const normalizedNotificationId = notificationId?.trim();
+    const normalizedUserId = userId?.trim();
+
+    if (!normalizedNotificationId || !normalizedUserId) {
+      throw new NotificationError('Notification ID and user ID are required', 400);
     }
 
-    const deleted = await this.notificationRepository.delete(notificationId, userId);
+    const deleted = await this.notificationRepository.delete(
+      normalizedNotificationId,
+      normalizedUserId
+    );
 
     if (!deleted) {
-      throw new Error('Notification not found');
+      throw new NotificationError('Notification not found', 404);
     }
   }
 }

@@ -56,6 +56,28 @@ describe('MarkNotificationAsRead', () => {
     expect(repository.markAsRead).not.toHaveBeenCalled();
   });
 
+  it('should reject whitespace-only notification IDs', async () => {
+    await expect(useCase.execute('   ', 'user-123')).rejects.toThrow(
+      'Notification ID and user ID are required'
+    );
+
+    expect(repository.markAsRead).not.toHaveBeenCalled();
+  });
+
+  it('should reject whitespace-only user IDs', async () => {
+    await expect(useCase.execute('notification-123', '   ')).rejects.toThrow(
+      'Notification ID and user ID are required'
+    );
+
+    expect(repository.markAsRead).not.toHaveBeenCalled();
+  });
+
+  it('should trim IDs before calling the repository', async () => {
+    await useCase.execute(' notification-123 ', ' user-123 ');
+
+    expect(repository.markAsRead).toHaveBeenCalledWith('notification-123', 'user-123');
+  });
+
   it('should throw when notification does not exist', async () => {
     vi.mocked(repository.markAsRead).mockResolvedValue(null);
 

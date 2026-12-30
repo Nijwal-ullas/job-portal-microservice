@@ -92,6 +92,40 @@ describe('CreateNotification', () => {
     expect(repository.create).not.toHaveBeenCalled();
   });
 
+  it('should reject whitespace-only event IDs', async () => {
+    await expect(useCase.execute({ ...input, eventId: '   ' })).rejects.toThrow(
+      'Event ID and user ID are required'
+    );
+
+    expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  it('should reject whitespace-only user IDs', async () => {
+    await expect(useCase.execute({ ...input, userId: '   ' })).rejects.toThrow(
+      'Event ID and user ID are required'
+    );
+
+    expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  it('should trim notification fields before saving', async () => {
+    await useCase.execute({
+      ...input,
+      eventId: ' event-123 ',
+      userId: ' user-123 ',
+      title: ' Application received ',
+      message: ' Your application was submitted successfully. ',
+    });
+
+    expect(repository.create).toHaveBeenCalledWith({
+      ...input,
+      eventId: 'event-123',
+      userId: 'user-123',
+      title: 'Application received',
+      message: 'Your application was submitted successfully.',
+    });
+  });
+
   it('should propagate repository errors', async () => {
     vi.mocked(repository.create).mockRejectedValue(new Error('Database connection failed'));
 

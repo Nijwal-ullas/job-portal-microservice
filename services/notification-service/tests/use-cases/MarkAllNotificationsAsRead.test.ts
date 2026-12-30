@@ -32,6 +32,18 @@ describe('MarkAllNotificationsAsRead', () => {
     expect(repository.markAllAsRead).not.toHaveBeenCalled();
   });
 
+  it('should reject a whitespace-only user ID', async () => {
+    await expect(useCase.execute('   ')).rejects.toThrow('User ID is required');
+
+    expect(repository.markAllAsRead).not.toHaveBeenCalled();
+  });
+
+  it('should trim the user ID before calling the repository', async () => {
+    await useCase.execute(' user-123 ');
+
+    expect(repository.markAllAsRead).toHaveBeenCalledWith('user-123');
+  });
+
   it('should propagate repository errors', async () => {
     vi.mocked(repository.markAllAsRead).mockRejectedValue(new Error('Database connection failed'));
 
