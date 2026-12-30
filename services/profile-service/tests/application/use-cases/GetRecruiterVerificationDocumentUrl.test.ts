@@ -4,11 +4,15 @@ import { GetRecruiterVerificationDocumentUrl } from '../../../src/application/us
 import { RecruiterProfile } from '../../../src/domain/entities/RecruiterProfile.js';
 
 import type { RecruiterProfileRepository } from '../../../src/domain/repositories/RecruiterProfileRepository.js';
-import type { RecruiterDocumentStorage } from '../../../src/application/services/RecruiterDocumentStorage.js';
+import type { RecruiterDocumentUrlGenerator } from '../../../src/application/interfaces/RecruiterDocumentUrlGenerator.js';
 
 describe('GetRecruiterVerificationDocumentUrl', () => {
   let repository: RecruiterProfileRepository;
-  let documentStorage: RecruiterDocumentStorage;
+
+  let documentUrlGenerator: {
+    generateDownloadUrl: ReturnType<typeof vi.fn>;
+  };
+
   let getRecruiterVerificationDocumentUrl: GetRecruiterVerificationDocumentUrl;
 
   const profile = RecruiterProfile.create({
@@ -53,21 +57,20 @@ describe('GetRecruiterVerificationDocumentUrl', () => {
       update: vi.fn(),
     };
 
-    documentStorage = {
-      upload: vi.fn(),
-      delete: vi.fn(),
+    documentUrlGenerator = {
       generateDownloadUrl: vi.fn(),
     };
 
     getRecruiterVerificationDocumentUrl = new GetRecruiterVerificationDocumentUrl(
       repository,
-      documentStorage
+      documentUrlGenerator as unknown as RecruiterDocumentUrlGenerator
     );
   });
 
   it('should return a download URL for an existing document', async () => {
     vi.mocked(repository.findById).mockResolvedValue(profile);
-    vi.mocked(documentStorage.generateDownloadUrl).mockResolvedValue(
+
+    documentUrlGenerator.generateDownloadUrl.mockResolvedValue(
       'https://storage.example.com/download/document'
     );
 
@@ -77,7 +80,8 @@ describe('GetRecruiterVerificationDocumentUrl', () => {
     );
 
     expect(result).toBe('https://storage.example.com/download/document');
-    expect(documentStorage.generateDownloadUrl).toHaveBeenCalledWith(
+
+    expect(documentUrlGenerator.generateDownloadUrl).toHaveBeenCalledWith(
       'private/recruiter-1/company-registration.pdf'
     );
   });
@@ -89,7 +93,7 @@ describe('GetRecruiterVerificationDocumentUrl', () => {
       getRecruiterVerificationDocumentUrl.execute('profile-1', 'COMPANY_REGISTRATION')
     ).rejects.toThrow('Recruiter profile not found');
 
-    expect(documentStorage.generateDownloadUrl).not.toHaveBeenCalled();
+    expect(documentUrlGenerator.generateDownloadUrl).not.toHaveBeenCalled();
   });
 
   it('should throw an error when verification document does not exist', async () => {
@@ -112,18 +116,19 @@ describe('GetRecruiterVerificationDocumentUrl', () => {
       getRecruiterVerificationDocumentUrl.execute('profile-2', 'COMPANY_REGISTRATION')
     ).rejects.toThrow('Verification document not found');
 
-    expect(documentStorage.generateDownloadUrl).not.toHaveBeenCalled();
+    expect(documentUrlGenerator.generateDownloadUrl).not.toHaveBeenCalled();
   });
 
   it('should select the correct document based on document type', async () => {
     vi.mocked(repository.findById).mockResolvedValue(profile);
-    vi.mocked(documentStorage.generateDownloadUrl).mockResolvedValue(
+
+    documentUrlGenerator.generateDownloadUrl.mockResolvedValue(
       'https://storage.example.com/authorization'
     );
 
     await getRecruiterVerificationDocumentUrl.execute('profile-1', 'RECRUITER_AUTHORIZATION');
 
-    expect(documentStorage.generateDownloadUrl).toHaveBeenCalledWith(
+    expect(documentUrlGenerator.generateDownloadUrl).toHaveBeenCalledWith(
       'private/recruiter-1/authorization.pdf'
     );
   });
@@ -135,12 +140,13 @@ describe('GetRecruiterVerificationDocumentUrl', () => {
       getRecruiterVerificationDocumentUrl.execute('profile-1', 'COMPANY_REGISTRATION')
     ).rejects.toThrow('Database connection failed');
 
-    expect(documentStorage.generateDownloadUrl).not.toHaveBeenCalled();
+    expect(documentUrlGenerator.generateDownloadUrl).not.toHaveBeenCalled();
   });
 
   it('should propagate document storage errors', async () => {
     vi.mocked(repository.findById).mockResolvedValue(profile);
-    vi.mocked(documentStorage.generateDownloadUrl).mockRejectedValue(
+
+    documentUrlGenerator.generateDownloadUrl.mockRejectedValue(
       new Error('Storage service unavailable')
     );
 

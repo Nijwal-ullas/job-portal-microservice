@@ -30,6 +30,8 @@ describe('UploadWorkerResume', () => {
     repository = {
       save: vi.fn(),
       findByUserId: vi.fn(),
+      findById: vi.fn(),
+      findAll: vi.fn(),
       update: vi.fn(),
     };
 

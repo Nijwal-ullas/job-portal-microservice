@@ -1,11 +1,11 @@
 import type { RecruiterProfileRepository } from '../../domain/repositories/RecruiterProfileRepository.js';
 import type { RecruiterVerificationDocumentType } from '../../domain/entities/RecruiterProfile.js';
-import type { RecruiterDocumentStorage } from '../services/RecruiterDocumentStorage.js';
+import type { RecruiterDocumentUrlGenerator } from '../interfaces/RecruiterDocumentUrlGenerator.js';
 
 export class GetRecruiterVerificationDocumentUrl {
   constructor(
     private readonly recruiterProfileRepository: RecruiterProfileRepository,
-    private readonly documentStorage: RecruiterDocumentStorage
+    private readonly documentStorage: RecruiterDocumentUrlGenerator
   ) {}
 
   async execute(

@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { CreateWorkerProfile } from '../../application/use-cases/CreateWorkerProfile.js';
 import { GetWorkerProfile } from '../../application/use-cases/GetWorkerProfile.js';
 import { UpdateWorkerProfile } from '../../application/use-cases/UpdateWorkerProfile.js';
+import type { GetWorkerProfileForRecruiter } from '../../application/use-cases/GetWorkerProfileForRecruiter.js';
 import type { WorkerProfile } from '../../domain/entities/WorkerProfile.js';
 import type { UploadWorkerResume } from '../../application/use-cases/UploadWorkerResume.js';
 
@@ -11,7 +12,8 @@ export class WorkerProfileController {
     private readonly createWorkerProfile: CreateWorkerProfile,
     private readonly getWorkerProfile: GetWorkerProfile,
     private readonly updateWorkerProfile: UpdateWorkerProfile,
-    private readonly uploadWorkerResume: UploadWorkerResume
+    private readonly uploadWorkerResume: UploadWorkerResume,
+    private readonly getWorkerProfileForRecruiter: GetWorkerProfileForRecruiter
   ) {}
 
   private toResponse(profile: WorkerProfile) {
@@ -25,16 +27,23 @@ export class WorkerProfileController {
       location: profile.location,
       bio: profile.bio,
       resumeUrl: profile.resumeUrl,
-      atsResumeId: profile.atsResumeId,
     };
   }
 
   create = async (req: Request, res: Response): Promise<void> => {
     try {
       const userId = res.locals.user.userId;
+
+      const { professionalTitle, skills, experience, education, location, bio } = req.body;
+
       const profile = await this.createWorkerProfile.execute({
-        ...req.body,
         userId,
+        professionalTitle,
+        skills,
+        experience,
+        education,
+        location,
+        bio,
       });
 
       res.status(201).json({
@@ -154,55 +163,15 @@ export class WorkerProfileController {
         return;
       }
 
-      const applicationServiceUrl = process.env.APPLICATION_SERVICE_URL ?? 'http://localhost:4030';
+      const profile = await this.getWorkerProfileForRecruiter.execute(recruiter.userId, userId);
 
-      const internalSecret = process.env.INTERNAL_SERVICE_SECRET;
-
-      if (!internalSecret) {
-        throw new Error('INTERNAL_SERVICE_SECRET is not configured');
-      }
-
-      const response = await fetch(
-        `${applicationServiceUrl.replace(/\/$/, '')}/internal/recruiters/${encodeURIComponent(recruiter.userId)}/workers/${encodeURIComponent(userId)}/access`,
-        {
-          method: 'GET',
-          headers: {
-            'x-internal-service-secret': internalSecret,
-          },
-          signal: AbortSignal.timeout(5000),
-        }
-      );
-
-      if (response.status === 404) {
+      if (!profile) {
         res.status(403).json({
           success: false,
           message: 'You are not authorized to view this worker profile',
         });
         return;
       }
-
-      if (!response.ok) {
-        res.status(503).json({
-          success: false,
-          message: 'Unable to verify applicant access',
-        });
-        return;
-      }
-
-      const verification = (await response.json()) as {
-        success: boolean;
-        data?: { authorized: boolean };
-      };
-
-      if (!verification.success || !verification.data?.authorized) {
-        res.status(403).json({
-          success: false,
-          message: 'You are not authorized to view this worker profile',
-        });
-        return;
-      }
-
-      const profile = await this.getWorkerProfile.execute(userId);
 
       res.status(200).json({
         success: true,

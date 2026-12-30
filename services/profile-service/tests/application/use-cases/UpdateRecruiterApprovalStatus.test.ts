@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { UpdateRecruiterApprovalStatus } from '../../../src/application/use-cases/UpdateRecruiterApprovalStatus.js';
 import { RecruiterProfile } from '../../../src/domain/entities/RecruiterProfile.js';
+
 import type { RecruiterProfileRepository } from '../../../src/domain/repositories/RecruiterProfileRepository.js';
 import type { NotificationPublisher } from '../../../src/application/interfaces/NotificationPublisher.js';
 
@@ -46,16 +47,27 @@ describe('UpdateRecruiterApprovalStatus', () => {
     );
   });
 
-  it('should approve recruiter profile and send notification', async () => {
+  it('should approve recruiter profile, record review history and send notification', async () => {
     vi.mocked(repository.findById).mockResolvedValue(existingProfile);
     vi.mocked(repository.update).mockImplementation(async (profile) => profile);
 
     const result = await updateRecruiterApprovalStatus.execute({
       profileId: 'profile-1',
       approvalStatus: 'APPROVED',
+      reviewedBy: 'admin-1',
     });
 
     expect(result.approvalStatus).toBe('APPROVED');
+    expect(result.approvalReviewHistory).toHaveLength(1);
+
+    expect(result.approvalReviewHistory[0]).toMatchObject({
+      reviewedBy: 'admin-1',
+      previousStatus: 'PENDING',
+      newStatus: 'APPROVED',
+    });
+
+    expect(result.approvalReviewHistory[0].reviewedAt).toBeInstanceOf(Date);
+
     expect(repository.update).toHaveBeenCalledOnce();
     expect(notificationPublisher.publish).toHaveBeenCalledOnce();
 
@@ -71,16 +83,27 @@ describe('UpdateRecruiterApprovalStatus', () => {
     });
   });
 
-  it('should reject recruiter profile and send notification', async () => {
+  it('should reject recruiter profile, record reason and send notification', async () => {
     vi.mocked(repository.findById).mockResolvedValue(existingProfile);
     vi.mocked(repository.update).mockImplementation(async (profile) => profile);
 
     const result = await updateRecruiterApprovalStatus.execute({
       profileId: 'profile-1',
       approvalStatus: 'REJECTED',
+      reviewedBy: 'admin-1',
+      reason: 'Company verification documents are incomplete',
     });
 
     expect(result.approvalStatus).toBe('REJECTED');
+    expect(result.approvalReviewHistory).toHaveLength(1);
+
+    expect(result.approvalReviewHistory[0]).toMatchObject({
+      reviewedBy: 'admin-1',
+      previousStatus: 'PENDING',
+      newStatus: 'REJECTED',
+      reason: 'Company verification documents are incomplete',
+    });
+
     expect(notificationPublisher.publish).toHaveBeenCalledOnce();
 
     const [, notifications] = vi.mocked(notificationPublisher.publish).mock.calls[0];
@@ -96,6 +119,87 @@ describe('UpdateRecruiterApprovalStatus', () => {
     });
   });
 
+  it('should trim the approval review reason', async () => {
+    vi.mocked(repository.findById).mockResolvedValue(existingProfile);
+    vi.mocked(repository.update).mockImplementation(async (profile) => profile);
+
+    const result = await updateRecruiterApprovalStatus.execute({
+      profileId: 'profile-1',
+      approvalStatus: 'REJECTED',
+      reviewedBy: 'admin-1',
+      reason: '  Documents are incomplete  ',
+    });
+
+    expect(result.approvalReviewHistory[0].reason).toBe('Documents are incomplete');
+  });
+
+  it('should preserve existing approval review history', async () => {
+    const profileWithHistory = RecruiterProfile.create({
+      id: existingProfile.id,
+      userId: existingProfile.userId,
+      companyName: existingProfile.companyName,
+      recruiterName: existingProfile.recruiterName,
+      companyEmail: existingProfile.companyEmail,
+      phone: existingProfile.phone,
+      website: existingProfile.website,
+      industry: existingProfile.industry,
+      description: existingProfile.description,
+      location: existingProfile.location,
+      approvalStatus: 'PENDING',
+      companyRegistrationNumber: existingProfile.companyRegistrationNumber,
+      verificationStatus: existingProfile.verificationStatus,
+      verificationDocuments: existingProfile.verificationDocuments,
+      approvalReviewHistory: [
+        {
+          reviewedBy: 'admin-previous',
+          previousStatus: 'REJECTED',
+          newStatus: 'PENDING',
+          reason: 'Reconsideration requested',
+          reviewedAt: new Date('2026-01-01T10:00:00Z'),
+        },
+      ],
+    });
+
+    vi.mocked(repository.findById).mockResolvedValue(profileWithHistory);
+    vi.mocked(repository.update).mockImplementation(async (profile) => profile);
+
+    const result = await updateRecruiterApprovalStatus.execute({
+      profileId: 'profile-1',
+      approvalStatus: 'APPROVED',
+      reviewedBy: 'admin-1',
+    });
+
+    expect(result.approvalReviewHistory).toHaveLength(2);
+
+    expect(result.approvalReviewHistory[0]).toMatchObject({
+      reviewedBy: 'admin-previous',
+      previousStatus: 'REJECTED',
+      newStatus: 'PENDING',
+      reason: 'Reconsideration requested',
+    });
+
+    expect(result.approvalReviewHistory[1]).toMatchObject({
+      reviewedBy: 'admin-1',
+      previousStatus: 'PENDING',
+      newStatus: 'APPROVED',
+    });
+  });
+
+  it('should throw an error when reviewer ID is missing', async () => {
+    vi.mocked(repository.findById).mockResolvedValue(existingProfile);
+
+    await expect(
+      updateRecruiterApprovalStatus.execute({
+        profileId: 'profile-1',
+        approvalStatus: 'APPROVED',
+        reviewedBy: '   ',
+      })
+    ).rejects.toThrow('Reviewer ID is required');
+
+    expect(repository.update).not.toHaveBeenCalled();
+    expect(notificationPublisher.publish).not.toHaveBeenCalled();
+  });
+
   it('should throw an error when recruiter profile does not exist', async () => {
     vi.mocked(repository.findById).mockResolvedValue(null);
 
@@ -103,6 +207,7 @@ describe('UpdateRecruiterApprovalStatus', () => {
       updateRecruiterApprovalStatus.execute({
         profileId: 'profile-1',
         approvalStatus: 'APPROVED',
+        reviewedBy: 'admin-1',
       })
     ).rejects.toThrow('Recruiter profile not found');
 
@@ -110,16 +215,18 @@ describe('UpdateRecruiterApprovalStatus', () => {
     expect(notificationPublisher.publish).not.toHaveBeenCalled();
   });
 
-  it('should not send notification when status remains PENDING', async () => {
+  it('should not add review history or send notification when status remains PENDING', async () => {
     vi.mocked(repository.findById).mockResolvedValue(existingProfile);
     vi.mocked(repository.update).mockImplementation(async (profile) => profile);
 
     const result = await updateRecruiterApprovalStatus.execute({
       profileId: 'profile-1',
       approvalStatus: 'PENDING',
+      reviewedBy: 'admin-1',
     });
 
     expect(result.approvalStatus).toBe('PENDING');
+    expect(result.approvalReviewHistory).toHaveLength(0);
     expect(notificationPublisher.publish).not.toHaveBeenCalled();
   });
 
@@ -147,9 +254,11 @@ describe('UpdateRecruiterApprovalStatus', () => {
     const result = await updateRecruiterApprovalStatus.execute({
       profileId: 'profile-1',
       approvalStatus: 'APPROVED',
+      reviewedBy: 'admin-1',
     });
 
     expect(result.approvalStatus).toBe('APPROVED');
+    expect(result.approvalReviewHistory).toHaveLength(0);
     expect(notificationPublisher.publish).not.toHaveBeenCalled();
   });
 
@@ -177,9 +286,11 @@ describe('UpdateRecruiterApprovalStatus', () => {
     const result = await updateRecruiterApprovalStatus.execute({
       profileId: 'profile-1',
       approvalStatus: 'REJECTED',
+      reviewedBy: 'admin-1',
     });
 
     expect(result.approvalStatus).toBe('REJECTED');
+    expect(result.approvalReviewHistory).toHaveLength(0);
     expect(notificationPublisher.publish).not.toHaveBeenCalled();
   });
 
@@ -191,13 +302,14 @@ describe('UpdateRecruiterApprovalStatus', () => {
       updateRecruiterApprovalStatus.execute({
         profileId: 'profile-1',
         approvalStatus: 'APPROVED',
+        reviewedBy: 'admin-1',
       })
     ).rejects.toThrow('Database update failed');
 
     expect(notificationPublisher.publish).not.toHaveBeenCalled();
   });
 
-  it('should propagate notification publishing errors', async () => {
+  it('should propagate notification publishing errors after updating the profile', async () => {
     vi.mocked(repository.findById).mockResolvedValue(existingProfile);
     vi.mocked(repository.update).mockImplementation(async (profile) => profile);
     vi.mocked(notificationPublisher.publish).mockRejectedValue(
@@ -208,9 +320,11 @@ describe('UpdateRecruiterApprovalStatus', () => {
       updateRecruiterApprovalStatus.execute({
         profileId: 'profile-1',
         approvalStatus: 'APPROVED',
+        reviewedBy: 'admin-1',
       })
     ).rejects.toThrow('Notification service unavailable');
 
     expect(repository.update).toHaveBeenCalledOnce();
+    expect(notificationPublisher.publish).toHaveBeenCalledOnce();
   });
 });

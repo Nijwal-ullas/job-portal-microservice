@@ -32,7 +32,7 @@ export class CreateRecruiterProfile {
     }
 
     const profile = RecruiterProfile.create({
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       ...input,
       approvalStatus: 'PENDING',
     });

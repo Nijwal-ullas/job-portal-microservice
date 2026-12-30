@@ -8,8 +8,11 @@ import type {
 } from '../../application/services/RecruiterDocumentStorage.js';
 
 import type { RecruiterVerificationDocumentType } from '../../domain/entities/RecruiterProfile.js';
+import type { RecruiterDocumentUrlGenerator } from '../../application/interfaces/RecruiterDocumentUrlGenerator.js';
 
-export class CloudinaryRecruiterDocumentStorage implements RecruiterDocumentStorage {
+export class CloudinaryRecruiterDocumentStorage
+  implements RecruiterDocumentStorage, RecruiterDocumentUrlGenerator
+{
   async upload(
     fileBuffer: Buffer,
     userId: string,

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { WorkerProfile } from '../../domain/entities/WorkerProfile.js';
 import type { WorkerProfileRepository } from '../../domain/repositories/WorkerProfileRepository.js';
 
@@ -9,8 +11,6 @@ interface CreateWorkerProfileInput {
   education: string;
   location: string;
   bio: string;
-  resumeUrl?: string;
-  atsResumeId?: string;
 }
 
 export class CreateWorkerProfile {
@@ -24,7 +24,7 @@ export class CreateWorkerProfile {
     }
 
     const profile = WorkerProfile.create({
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       ...input,
     });
 

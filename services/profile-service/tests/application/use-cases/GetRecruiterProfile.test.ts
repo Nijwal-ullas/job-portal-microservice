@@ -19,6 +19,7 @@ describe('GetRecruiterProfile', () => {
     industry: 'IT',
     description: 'Technology company',
     location: 'Kerala',
+    approvalStatus: 'PENDING',
   });
 
   beforeEach(() => {

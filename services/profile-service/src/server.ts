@@ -8,6 +8,7 @@ import { CloudinaryResumeStorage } from './infrastructure/storage/CloudinaryResu
 import { CloudinaryRecruiterDocumentStorage } from './infrastructure/storage/CloudinaryRecruiterDocumentStorage.js';
 import { HttpAdminDirectory } from './infrastructure/clients/HttpAdminDirectory.js';
 import { RabbitMQNotificationPublisher } from './infrastructure/clients/RabbitMQNotificationPublisher.js';
+import { HttpApplicantAccessVerifier } from './infrastructure/clients/HttpApplicantAccessVerifier.js';
 
 import { CreateWorkerProfile } from './application/use-cases/CreateWorkerProfile.js';
 import { GetWorkerProfile } from './application/use-cases/GetWorkerProfile.js';
@@ -22,6 +23,7 @@ import { UpdateRecruiterApprovalStatus } from './application/use-cases/UpdateRec
 import { UploadRecruiterVerificationDocument } from './application/use-cases/UploadRecruiterVerificationDocument.js';
 import { GetRecruiterVerificationDetails } from './application/use-cases/GetRecruiterVerificationDetails.js';
 import { GetRecruiterVerificationDocumentUrl } from './application/use-cases/GetRecruiterVerificationDocumentUrl.js';
+import { GetWorkerProfileForRecruiter } from './application/use-cases/GetWorkerProfileForRecruiter.js';
 
 import { WorkerProfileController } from './presentation/controllers/WorkerProfileController.js';
 import { RecruiterProfileController } from './presentation/controllers/RecruiterProfileController.js';
@@ -44,12 +46,18 @@ const getWorkerProfile = new GetWorkerProfile(workerProfileRepository);
 const updateWorkerProfile = new UpdateWorkerProfile(workerProfileRepository);
 const resumeStorage = new CloudinaryResumeStorage();
 const uploadWorkerResume = new UploadWorkerResume(workerProfileRepository, resumeStorage);
+const applicantAccessVerifier = new HttpApplicantAccessVerifier();
+const getWorkerProfileForRecruiter = new GetWorkerProfileForRecruiter(
+  applicantAccessVerifier,
+  getWorkerProfile
+);
 
 const workerProfileController = new WorkerProfileController(
   createWorkerProfile,
   getWorkerProfile,
   updateWorkerProfile,
-  uploadWorkerResume
+  uploadWorkerResume,
+  getWorkerProfileForRecruiter
 );
 
 app.use('/worker-profiles', createWorkerProfileRoutes(workerProfileController, authenticate));

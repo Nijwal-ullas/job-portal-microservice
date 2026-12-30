@@ -71,7 +71,6 @@ describe('UploadRecruiterVerificationDocument', () => {
     documentStorage = {
       upload: vi.fn().mockResolvedValue(uploadedDocument),
       delete: vi.fn().mockResolvedValue(undefined),
-      generateDownloadUrl: vi.fn(),
     };
 
     uploadRecruiterVerificationDocument = new UploadRecruiterVerificationDocument(

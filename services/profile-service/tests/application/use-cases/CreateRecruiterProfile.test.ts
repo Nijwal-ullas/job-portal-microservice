@@ -159,4 +159,21 @@ describe('CreateRecruiterProfile', () => {
 
     await expect(createRecruiterProfile.execute(input)).rejects.toThrow('Admin lookup failed');
   });
+
+  it('should propagate notification publishing errors after saving the profile', async () => {
+    vi.mocked(repository.findByUserId).mockResolvedValue(null);
+    vi.mocked(repository.save).mockImplementation(async (profile) => profile);
+    vi.mocked(adminDirectory.getActiveAdminIds).mockResolvedValue(['admin-1']);
+
+    vi.mocked(notificationPublisher.publish).mockRejectedValue(
+      new Error('Notification service unavailable')
+    );
+
+    await expect(createRecruiterProfile.execute(input)).rejects.toThrow(
+      'Notification service unavailable'
+    );
+
+    expect(repository.save).toHaveBeenCalledOnce();
+    expect(notificationPublisher.publish).toHaveBeenCalledOnce();
+  });
 });

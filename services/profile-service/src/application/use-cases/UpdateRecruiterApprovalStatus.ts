@@ -8,6 +8,8 @@ import type { NotificationPublisher } from '../interfaces/NotificationPublisher.
 interface UpdateRecruiterApprovalInput {
   profileId: string;
   approvalStatus: RecruiterApprovalStatus;
+  reviewedBy: string;
+  reason?: string;
 }
 
 export class UpdateRecruiterApprovalStatus {
@@ -22,6 +24,25 @@ export class UpdateRecruiterApprovalStatus {
     if (!existingProfile) {
       throw new Error('Recruiter profile not found');
     }
+
+    if (!input.reviewedBy.trim()) {
+      throw new Error('Reviewer ID is required');
+    }
+
+    const statusChanged = input.approvalStatus !== existingProfile.approvalStatus;
+
+    const approvalReviewHistory = statusChanged
+      ? [
+          ...existingProfile.approvalReviewHistory,
+          {
+            reviewedBy: input.reviewedBy,
+            previousStatus: existingProfile.approvalStatus,
+            newStatus: input.approvalStatus,
+            ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}),
+            reviewedAt: new Date(),
+          },
+        ]
+      : existingProfile.approvalReviewHistory;
 
     const updatedProfile = RecruiterProfile.create({
       id: existingProfile.id,
@@ -40,13 +61,13 @@ export class UpdateRecruiterApprovalStatus {
       companyRegistrationNumber: existingProfile.companyRegistrationNumber,
       verificationStatus: existingProfile.verificationStatus,
       verificationDocuments: existingProfile.verificationDocuments,
-      approvalReviewHistory: existingProfile.approvalReviewHistory,
+      approvalReviewHistory,
     });
 
     const savedProfile = await this.recruiterProfileRepository.update(updatedProfile);
 
     if (
-      input.approvalStatus !== existingProfile.approvalStatus &&
+      statusChanged &&
       (input.approvalStatus === 'APPROVED' || input.approvalStatus === 'REJECTED')
     ) {
       const isApproved = input.approvalStatus === 'APPROVED';

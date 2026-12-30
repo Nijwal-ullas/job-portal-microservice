@@ -17,6 +17,4 @@ export interface RecruiterDocumentStorage {
   ): Promise<RecruiterDocumentUploadResult>;
 
   delete(storageKey: string): Promise<void>;
-
-  generateDownloadUrl(storageKey: string): Promise<string>;
 }

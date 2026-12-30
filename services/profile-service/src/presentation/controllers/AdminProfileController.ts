@@ -64,8 +64,9 @@ export class AdminProfileController {
     try {
       const profileId = String(req.params.id);
 
-      const { approvalStatus } = req.body as {
+      const { approvalStatus, reason } = req.body as {
         approvalStatus: RecruiterApprovalStatus;
+        reason?: string;
       };
 
       if (!['PENDING', 'APPROVED', 'REJECTED'].includes(approvalStatus)) {
@@ -76,9 +77,22 @@ export class AdminProfileController {
         return;
       }
 
+      const user = res.locals.user as { userId?: string } | undefined;
+      const reviewedBy = user?.userId;
+
+      if (!reviewedBy) {
+        res.status(401).json({
+          success: false,
+          message: 'Authenticated admin ID is required',
+        });
+        return;
+      }
+
       const profile = await this.updateRecruiterApprovalStatus.execute({
         profileId,
         approvalStatus,
+        reviewedBy,
+        reason,
       });
 
       res.status(200).json({
