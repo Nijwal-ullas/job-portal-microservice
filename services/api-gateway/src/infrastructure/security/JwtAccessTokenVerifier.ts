@@ -6,16 +6,10 @@ import type {
 } from '../../application/interfaces/AccessTokenVerifier.js';
 
 export class JwtAccessTokenVerifier implements AccessTokenVerifier {
-  private readonly secret: string;
-
-  constructor() {
-    const secret = process.env.JWT_ACCESS_SECRET;
-
-    if (!secret) {
+  constructor(private readonly secret: string) {
+    if (!secret.trim()) {
       throw new Error('JWT_ACCESS_SECRET is missing');
     }
-
-    this.secret = secret;
   }
 
   verify(token: string): AccessTokenPayload {
