@@ -1,14 +1,9 @@
 import type { RequestHandler } from 'express';
-import jwt from 'jsonwebtoken';
 
-interface AccessTokenPayload {
-  userId: string;
-  email: string;
-  role: string;
-}
+import type { AccessTokenVerifier } from '../application/interfaces/AccessTokenVerifier.js';
 
-export const authenticate: RequestHandler = (req, res, next) => {
-  try {
+export const createAuthenticate = (tokenVerifier: AccessTokenVerifier): RequestHandler => {
+  return (req, res, next) => {
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -19,41 +14,29 @@ export const authenticate: RequestHandler = (req, res, next) => {
       return;
     }
 
-    const token = authHeader.split(' ')[1];
-    const secret = process.env.JWT_ACCESS_SECRET;
+    const token = authHeader.slice(7).trim();
 
-    if (!secret) {
-      throw new Error('JWT_ACCESS_SECRET is missing');
-    }
-
-    const decoded = jwt.verify(token, secret);
-
-    if (
-      typeof decoded === 'string' ||
-      typeof decoded.userId !== 'string' ||
-      typeof decoded.email !== 'string' ||
-      typeof decoded.role !== 'string'
-    ) {
+    if (!token) {
       res.status(401).json({
         success: false,
-        message: 'Invalid access token',
+        message: 'Access token is required',
       });
       return;
     }
 
-    const user: AccessTokenPayload = {
-      userId: decoded.userId,
-      email: decoded.email,
-      role: decoded.role,
-    };
+    let user;
+
+    try {
+      user = tokenVerifier.verify(token);
+    } catch {
+      res.status(401).json({
+        success: false,
+        message: 'Invalid or expired access token',
+      });
+      return;
+    }
 
     res.locals.user = user;
-
     next();
-  } catch {
-    res.status(401).json({
-      success: false,
-      message: 'Invalid or expired access token',
-    });
-  }
+  };
 };

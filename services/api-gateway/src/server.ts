@@ -1,11 +1,15 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import { createProxyMiddleware } from 'http-proxy-middleware';
-import { authenticate } from './middlewares/authenticate.js';
+import { createAuthenticate } from './middlewares/authenticate.js';
+import { JwtAccessTokenVerifier } from './infrastructure/security/JwtAccessTokenVerifier.js';
 import { createServer } from 'node:http';
 import type { Socket } from 'node:net';
 
 dotenv.config();
+
+const tokenVerifier = new JwtAccessTokenVerifier();
+const authenticate = createAuthenticate(tokenVerifier);
 
 const app = express();
 const httpServer = createServer(app);
@@ -14,13 +18,9 @@ const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', CLIENT_URL);
-
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-
   res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-
   res.header('Access-Control-Allow-Credentials', 'true');
-
   if (req.method === 'OPTIONS') {
     return res.sendStatus(204);
   }

@@ -1,20 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
 
-import { authenticate } from '../../src/middlewares/authenticate.js';
+import { createAuthenticate } from '../../src/middlewares/authenticate.js';
+import type { AccessTokenVerifier } from '../../src/application/interfaces/AccessTokenVerifier.js';
 
 describe('authenticate middleware', () => {
   let req: Partial<Request>;
   let res: Partial<Response>;
   let next: NextFunction;
+  let tokenVerifier: {
+    verify: ReturnType<typeof vi.fn>;
+  };
 
-  const secret = 'test-jwt-secret';
+  const payload = {
+    userId: 'user-123',
+    email: 'user@example.com',
+    role: 'WORKER',
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
-
-    process.env.JWT_ACCESS_SECRET = secret;
 
     req = {
       headers: {},
@@ -27,9 +32,30 @@ describe('authenticate middleware', () => {
     };
 
     next = vi.fn();
+
+    tokenVerifier = {
+      verify: vi.fn().mockReturnValue(payload),
+    };
+  });
+
+  it('should authenticate a valid access token', () => {
+    req.headers = {
+      authorization: 'Bearer valid-token',
+    };
+
+    const authenticate = createAuthenticate(tokenVerifier as unknown as AccessTokenVerifier);
+
+    authenticate(req as Request, res as Response, next);
+
+    expect(tokenVerifier.verify).toHaveBeenCalledWith('valid-token');
+    expect(res.locals?.user).toEqual(payload);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(res.status).not.toHaveBeenCalled();
   });
 
   it('should return 401 when authorization header is missing', () => {
+    const authenticate = createAuthenticate(tokenVerifier as unknown as AccessTokenVerifier);
+
     authenticate(req as Request, res as Response, next);
 
     expect(res.status).toHaveBeenCalledWith(401);
@@ -37,6 +63,7 @@ describe('authenticate middleware', () => {
       success: false,
       message: 'Access token is required',
     });
+    expect(tokenVerifier.verify).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
   });
 
@@ -45,6 +72,8 @@ describe('authenticate middleware', () => {
       authorization: 'Basic some-token',
     };
 
+    const authenticate = createAuthenticate(tokenVerifier as unknown as AccessTokenVerifier);
+
     authenticate(req as Request, res as Response, next);
 
     expect(res.status).toHaveBeenCalledWith(401);
@@ -52,36 +81,42 @@ describe('authenticate middleware', () => {
       success: false,
       message: 'Access token is required',
     });
+    expect(tokenVerifier.verify).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
   });
 
-  it('should authenticate a valid access token', () => {
-    const payload = {
-      userId: 'user-123',
-      email: 'user@example.com',
-      role: 'WORKER',
-    };
-
-    const token = jwt.sign(payload, secret);
-
+  it('should return 401 when the Bearer token is empty', () => {
     req.headers = {
-      authorization: `Bearer ${token}`,
+      authorization: 'Bearer ',
     };
+
+    const authenticate = createAuthenticate(tokenVerifier as unknown as AccessTokenVerifier);
 
     authenticate(req as Request, res as Response, next);
 
-    expect(res.locals?.user).toEqual(payload);
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(res.status).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(res.json).toHaveBeenCalledWith({
+      success: false,
+      message: 'Access token is required',
+    });
+    expect(tokenVerifier.verify).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
   });
 
-  it('should return 401 when the token is invalid', () => {
+  it('should return 401 when token verification fails', () => {
+    tokenVerifier.verify.mockImplementation(() => {
+      throw new Error('Invalid token');
+    });
+
     req.headers = {
       authorization: 'Bearer invalid-token',
     };
 
+    const authenticate = createAuthenticate(tokenVerifier as unknown as AccessTokenVerifier);
+
     authenticate(req as Request, res as Response, next);
 
+    expect(tokenVerifier.verify).toHaveBeenCalledWith('invalid-token');
     expect(res.status).toHaveBeenCalledWith(401);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
@@ -90,164 +125,16 @@ describe('authenticate middleware', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it('should return 401 when the token is expired', () => {
-    const token = jwt.sign(
-      {
-        userId: 'user-123',
-        email: 'user@example.com',
-        role: 'WORKER',
-      },
-      secret,
-      { expiresIn: -1 }
-    );
-
+  it('should trim whitespace around the Bearer token', () => {
     req.headers = {
-      authorization: `Bearer ${token}`,
+      authorization: 'Bearer   valid-token  ',
     };
+
+    const authenticate = createAuthenticate(tokenVerifier as unknown as AccessTokenVerifier);
 
     authenticate(req as Request, res as Response, next);
 
-    expect(res.status).toHaveBeenCalledWith(401);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      message: 'Invalid or expired access token',
-    });
-    expect(next).not.toHaveBeenCalled();
-  });
-
-  it('should return 401 when JWT secret is missing', () => {
-    delete process.env.JWT_ACCESS_SECRET;
-
-    const token = jwt.sign(
-      {
-        userId: 'user-123',
-        email: 'user@example.com',
-        role: 'WORKER',
-      },
-      secret
-    );
-
-    req.headers = {
-      authorization: `Bearer ${token}`,
-    };
-
-    authenticate(req as Request, res as Response, next);
-
-    expect(res.status).toHaveBeenCalledWith(401);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      message: 'Invalid or expired access token',
-    });
-    expect(next).not.toHaveBeenCalled();
-  });
-
-  it('should reject a token with a missing userId', () => {
-    const token = jwt.sign(
-      {
-        email: 'user@example.com',
-        role: 'WORKER',
-      },
-      secret
-    );
-
-    req.headers = {
-      authorization: `Bearer ${token}`,
-    };
-
-    authenticate(req as Request, res as Response, next);
-
-    expect(res.status).toHaveBeenCalledWith(401);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      message: 'Invalid access token',
-    });
-    expect(next).not.toHaveBeenCalled();
-  });
-
-  it('should reject a token with a missing email', () => {
-    const token = jwt.sign(
-      {
-        userId: 'user-123',
-        role: 'WORKER',
-      },
-      secret
-    );
-
-    req.headers = {
-      authorization: `Bearer ${token}`,
-    };
-
-    authenticate(req as Request, res as Response, next);
-
-    expect(res.status).toHaveBeenCalledWith(401);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      message: 'Invalid access token',
-    });
-    expect(next).not.toHaveBeenCalled();
-  });
-
-  it('should reject a token with a missing role', () => {
-    const token = jwt.sign(
-      {
-        userId: 'user-123',
-        email: 'user@example.com',
-      },
-      secret
-    );
-
-    req.headers = {
-      authorization: `Bearer ${token}`,
-    };
-
-    authenticate(req as Request, res as Response, next);
-
-    expect(res.status).toHaveBeenCalledWith(401);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      message: 'Invalid access token',
-    });
-    expect(next).not.toHaveBeenCalled();
-  });
-
-  it('should reject a token whose payload is a string', () => {
-    const token = jwt.sign('invalid-payload', secret);
-
-    req.headers = {
-      authorization: `Bearer ${token}`,
-    };
-
-    authenticate(req as Request, res as Response, next);
-
-    expect(res.status).toHaveBeenCalledWith(401);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      message: 'Invalid access token',
-    });
-    expect(next).not.toHaveBeenCalled();
-  });
-
-  it('should reject a token with incorrectly typed user fields', () => {
-    const token = jwt.sign(
-      {
-        userId: 123,
-        email: 'user@example.com',
-        role: 'WORKER',
-      },
-      secret
-    );
-
-    req.headers = {
-      authorization: `Bearer ${token}`,
-    };
-
-    authenticate(req as Request, res as Response, next);
-
-    expect(res.status).toHaveBeenCalledWith(401);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      message: 'Invalid access token',
-    });
-    expect(next).not.toHaveBeenCalled();
+    expect(tokenVerifier.verify).toHaveBeenCalledWith('valid-token');
+    expect(next).toHaveBeenCalledTimes(1);
   });
 });
