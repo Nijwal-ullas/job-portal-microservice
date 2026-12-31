@@ -1,8 +1,9 @@
 import jwt from 'jsonwebtoken';
 
-import type {
-  AccessTokenPayload,
-  AccessTokenVerifier,
+import {
+  USER_ROLES,
+  type AccessTokenPayload,
+  type AccessTokenVerifier,
 } from '../../application/interfaces/AccessTokenVerifier.js';
 
 export class JwtAccessTokenVerifier implements AccessTokenVerifier {
@@ -18,8 +19,11 @@ export class JwtAccessTokenVerifier implements AccessTokenVerifier {
     if (
       typeof decoded === 'string' ||
       typeof decoded.userId !== 'string' ||
+      !decoded.userId.trim() ||
       typeof decoded.email !== 'string' ||
-      typeof decoded.role !== 'string'
+      !decoded.email.trim() ||
+      typeof decoded.role !== 'string' ||
+      !USER_ROLES.includes(decoded.role as (typeof USER_ROLES)[number])
     ) {
       throw new Error('Invalid access token payload');
     }
@@ -27,7 +31,7 @@ export class JwtAccessTokenVerifier implements AccessTokenVerifier {
     return {
       userId: decoded.userId,
       email: decoded.email,
-      role: decoded.role,
+      role: decoded.role as AccessTokenPayload['role'],
     };
   }
 }

@@ -5,7 +5,9 @@ import type { Socket } from 'node:net';
 
 import { gatewayConfig } from './config/gatewayConfig.js';
 import { createAuthenticate } from './middlewares/authenticate.js';
+import { authorize } from './middlewares/authorize.js';
 import { JwtAccessTokenVerifier } from './infrastructure/security/JwtAccessTokenVerifier.js';
+import type { AccessTokenPayload } from './application/interfaces/AccessTokenVerifier.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -27,6 +29,70 @@ app.use((req, res, next) => {
 });
 
 app.use('/api/auth/me', authenticate);
+
+app.post('/api/worker-profiles', authenticate, authorize('WORKER'));
+app.get('/api/worker-profiles/me', authenticate, authorize('WORKER'));
+app.patch('/api/worker-profiles/me', authenticate, authorize('WORKER'));
+app.post('/api/worker-profiles/me/resume', authenticate, authorize('WORKER'));
+app.get('/api/worker-profiles/:userId', authenticate, authorize('RECRUITER'));
+
+app.post('/api/recruiter-profiles', authenticate, authorize('RECRUITER'));
+app.get('/api/recruiter-profiles/me', authenticate, authorize('RECRUITER'));
+app.patch('/api/recruiter-profiles/me', authenticate, authorize('RECRUITER'));
+app.get('/api/recruiter-profiles/public/:userId', authenticate);
+app.post('/api/recruiter-profiles/verification-documents', authenticate, authorize('RECRUITER'));
+
+app.use('/api/admin', authenticate, authorize('ADMIN'));
+
+app.post('/api/jobs', authenticate, authorize('RECRUITER'));
+app.get('/api/jobs/my-jobs', authenticate, authorize('RECRUITER'));
+app.put('/api/jobs/:id', authenticate, authorize('RECRUITER'));
+app.patch('/api/jobs/:id/status', authenticate, authorize('RECRUITER'));
+app.delete('/api/jobs/:id', authenticate, authorize('RECRUITER'));
+
+app.get('/api/jobs/admin/all', authenticate, authorize('ADMIN'));
+app.patch('/api/jobs/admin/:id/status', authenticate, authorize('ADMIN'));
+app.delete('/api/jobs/admin/:id', authenticate, authorize('ADMIN'));
+app.patch('/api/jobs/admin/:id/restore', authenticate, authorize('ADMIN'));
+
+app.post('/api/applications', authenticate, authorize('WORKER'));
+app.get('/api/applications/my-applications', authenticate, authorize('WORKER'));
+app.patch('/api/applications/:id/withdraw', authenticate, authorize('WORKER'));
+
+app.get('/api/applications/recruiter', authenticate, authorize('RECRUITER'));
+app.get('/api/applications/job/:id', authenticate, authorize('RECRUITER'));
+app.patch('/api/applications/:id/status', authenticate, authorize('RECRUITER'));
+
+app.get('/api/applications/:id', authenticate);
+
+app.get('/api/applications/admin/workers/:workerId/applications', authenticate, authorize('ADMIN'));
+app.get('/api/applications/admin/all', authenticate, authorize('ADMIN'));
+
+app.get('/api/ats/job-match/recruiter/:applicationId', authenticate, authorize('RECRUITER'));
+app.get('/api/ats/job-match/saved', authenticate, authorize('WORKER'));
+app.get('/api/ats/job-match/:jobId', authenticate, authorize('WORKER'));
+
+app.get('/api/ats/resume/recruiter/:applicationId/:resumeId', authenticate, authorize('RECRUITER'));
+app.post('/api/ats/resume/upload', authenticate, authorize('WORKER'));
+app.get('/api/ats/resume/history', authenticate, authorize('WORKER'));
+app.get('/api/ats/resume/:id', authenticate, authorize('WORKER'));
+
+app.use('/api/ai-interviews', authenticate, (req, res, next) => {
+  const user = res.locals.user as AccessTokenPayload;
+
+  req.headers['x-authenticated-user-id'] = user.userId;
+  req.headers['x-authenticated-user-email'] = user.email;
+  req.headers['x-authenticated-user-role'] = user.role;
+  req.headers['x-internal-service-secret'] = gatewayConfig.internalServiceSecret;
+
+  next();
+});
+
+const messageRoles = authorize('WORKER', 'RECRUITER');
+
+app.use('/api/messages', authenticate, messageRoles);
+
+app.use('/api/notifications', authenticate, authorize('WORKER', 'RECRUITER', 'ADMIN'));
 
 app.use(
   '/api/auth',
@@ -85,21 +151,6 @@ app.use(
     pathRewrite: (path) => path.replace(/^\/api\/ats/, ''),
   })
 );
-
-app.use('/api/ai-interviews', authenticate, (req, res, next) => {
-  const user = res.locals.user as {
-    userId: string;
-    email: string;
-    role: string;
-  };
-
-  req.headers['x-authenticated-user-id'] = user.userId;
-  req.headers['x-authenticated-user-email'] = user.email;
-  req.headers['x-authenticated-user-role'] = user.role;
-  req.headers['x-internal-service-secret'] = gatewayConfig.internalServiceSecret;
-
-  next();
-});
 
 app.use(
   '/api/ai-interviews',
