@@ -11,6 +11,7 @@ import { MongoJobMatchRepository } from './infrastructure/repositories/MongoJobM
 import { HttpProfileServiceClient } from './infrastructure/clients/HttpProfileServiceClient.js';
 import { HttpApplicationServiceClient } from './infrastructure/clients/HttpApplicationServiceClient.js';
 import { CloudinaryResumeStorage } from './infrastructure/storage/CloudinaryResumeStorage.js';
+import { CloudinaryResumeDocumentReader } from './infrastructure/storage/CloudinaryResumeDocumentReader.js';
 
 import { UploadResume } from './application/use-cases/UploadResume.js';
 import { CalculateAtsScore } from './application/use-cases/CalculateAtsScore.js';
@@ -31,6 +32,7 @@ app.use(express.json());
 const resumeRepository = new MongoResumeRepository();
 const jobMatchRepository = new MongoJobMatchRepository();
 const resumeParser = new ResumeParser();
+const resumeDocumentReader = new CloudinaryResumeDocumentReader();
 const resumeAnalyzer = new GeminiResumeAnalyzer();
 const calculateAtsScore = new CalculateAtsScore();
 const resumeStorage = new CloudinaryResumeStorage();
@@ -64,6 +66,7 @@ const calculateJobMatch = new CalculateJobMatch(
   jobMatcher,
   jobMatchRepository,
   profileServiceClient,
+  resumeDocumentReader,
   resumeParser
 );
 

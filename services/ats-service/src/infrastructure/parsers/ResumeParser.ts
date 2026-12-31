@@ -1,7 +1,8 @@
 import mammoth from 'mammoth';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import type { ResumeTextExtractor } from '../../application/interfaces/ResumeTextExtractor.js';
 
-export class ResumeParser {
+export class ResumeParser implements ResumeTextExtractor {
   async extractText(buffer: Buffer, mimeType: string): Promise<string> {
     let extractedText: string;
 

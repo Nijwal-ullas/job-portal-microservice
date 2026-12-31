@@ -6,7 +6,7 @@ import type { ResumeAnalysis, AtsScore } from '../../../src/domain/entities/Resu
 import type { ResumeRepository } from '../../../src/domain/repositories/ResumeRepository.js';
 import type { ResumeAnalyzer } from '../../../src/application/interfaces/ResumeAnalyzer.js';
 import type { ResumeStorage } from '../../../src/application/interfaces/ResumeStorage.js';
-import type { ResumeParser } from '../../../src/infrastructure/parsers/ResumeParser.js';
+import type { ResumeTextExtractor } from '../../../src/application/interfaces/ResumeTextExtractor.js';
 import type { CalculateAtsScore } from '../../../src/application/use-cases/CalculateAtsScore.js';
 
 describe('UploadResume', () => {
@@ -105,7 +105,7 @@ describe('UploadResume', () => {
 
     uploadResume = new UploadResume(
       resumeRepository as unknown as ResumeRepository,
-      resumeParser as unknown as ResumeParser,
+      resumeParser as unknown as ResumeTextExtractor,
       resumeAnalyzer as unknown as ResumeAnalyzer,
       calculateAtsScore as unknown as CalculateAtsScore,
       resumeStorage as unknown as ResumeStorage

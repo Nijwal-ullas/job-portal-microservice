@@ -2,51 +2,13 @@ import { createHash } from 'node:crypto';
 
 import type { JobMatchRepository } from '../../domain/repositories/JobMatchRepository.js';
 import { JobMatch } from '../../domain/entities/JobMatch.js';
+import type { JobMatchAnalysis } from '../../domain/entities/JobMatchAnalysis.js';
 
 import type { JobMatcher } from '../interfaces/JobMatcher.js';
 import type { JobServiceClient } from '../interfaces/JobServiceClient.js';
 import type { ProfileServiceClient } from '../interfaces/ProfileServiceClient.js';
-import type { JobMatchAnalysis } from '../../domain/entities/JobMatchAnalysis.js';
-
-import { ResumeParser } from '../../infrastructure/parsers/ResumeParser.js';
-
-const MAX_RESUME_SIZE = 10 * 1024 * 1024;
-
-const PDF_MIME_TYPE = 'application/pdf';
-
-const DOCX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-
-const isCloudinaryUrl = (url: URL): boolean => {
-  return (
-    url.protocol === 'https:' &&
-    (url.hostname === 'cloudinary.com' || url.hostname.endsWith('.cloudinary.com'))
-  );
-};
-
-const detectResumeMimeType = (buffer: Buffer, responseContentType?: string | null): string => {
-  if (buffer.subarray(0, 5).toString() === '%PDF-') {
-    return PDF_MIME_TYPE;
-  }
-
-  if (
-    buffer.length >= 4 &&
-    buffer[0] === 0x50 &&
-    buffer[1] === 0x4b &&
-    ((buffer[2] === 0x03 && buffer[3] === 0x04) ||
-      (buffer[2] === 0x05 && buffer[3] === 0x06) ||
-      (buffer[2] === 0x07 && buffer[3] === 0x08))
-  ) {
-    return DOCX_MIME_TYPE;
-  }
-
-  const normalizedMimeType = responseContentType?.split(';')[0].trim().toLowerCase();
-
-  if (normalizedMimeType === PDF_MIME_TYPE || normalizedMimeType === DOCX_MIME_TYPE) {
-    return normalizedMimeType;
-  }
-
-  throw new Error('Profile resume must be a valid PDF or DOCX document.');
-};
+import type { ResumeTextExtractor } from '../interfaces/ResumeTextExtractor.js';
+import type { ResumeDocumentReader } from '../interfaces/ResumeDocumentReader.js';
 
 export class CalculateJobMatch {
   constructor(
@@ -54,68 +16,18 @@ export class CalculateJobMatch {
     private readonly jobMatcher: JobMatcher,
     private readonly jobMatchRepository: JobMatchRepository,
     private readonly profileServiceClient: ProfileServiceClient,
-    private readonly resumeParser: ResumeParser
+    private readonly resumeDocumentReader: ResumeDocumentReader,
+    private readonly resumeParser: ResumeTextExtractor
   ) {}
 
   private async getProfileResume(
     resumeUrl: string
   ): Promise<{ extractedText: string; resumeId: string }> {
-    let parsedUrl: URL;
+    const document = await this.resumeDocumentReader.download(resumeUrl);
 
-    try {
-      parsedUrl = new URL(resumeUrl);
-    } catch {
-      throw new Error('Your profile resume URL is invalid.');
-    }
+    const extractedText = await this.resumeParser.extractText(document.buffer, document.mimeType);
 
-    if (!isCloudinaryUrl(parsedUrl)) {
-      throw new Error('Unsupported profile resume storage URL.');
-    }
-
-    const response = await fetch(parsedUrl, {
-      signal: AbortSignal.timeout(15000),
-      redirect: 'follow',
-    });
-
-    if (!response.ok) {
-      throw new Error('Unable to download your profile resume.');
-    }
-
-    let finalUrl: URL;
-
-    try {
-      finalUrl = new URL(response.url);
-    } catch {
-      throw new Error('Invalid profile resume download location.');
-    }
-
-    if (!isCloudinaryUrl(finalUrl)) {
-      throw new Error('Invalid profile resume download location.');
-    }
-
-    const contentLength = Number(response.headers.get('content-length') || 0);
-
-    if (contentLength > MAX_RESUME_SIZE) {
-      throw new Error('Profile resume must be smaller than 10 MB.');
-    }
-
-    const buffer = Buffer.from(await response.arrayBuffer());
-
-    if (buffer.length === 0) {
-      throw new Error('Profile resume is empty.');
-    }
-
-    if (buffer.length > MAX_RESUME_SIZE) {
-      throw new Error('Profile resume must be smaller than 10 MB.');
-    }
-
-    // Identify the document using its actual file contents.
-    // Do not depend on the Cloudinary URL extension.
-    const mimeType = detectResumeMimeType(buffer, response.headers.get('content-type'));
-
-    const extractedText = await this.resumeParser.extractText(buffer, mimeType);
-
-    const resumeHash = createHash('sha256').update(buffer).digest('hex');
+    const resumeHash = createHash('sha256').update(document.buffer).digest('hex');
 
     return {
       extractedText,

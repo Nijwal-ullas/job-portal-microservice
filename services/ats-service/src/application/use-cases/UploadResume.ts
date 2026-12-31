@@ -2,7 +2,7 @@ import { Resume } from '../../domain/entities/Resume.js';
 import type { ResumeRepository } from '../../domain/repositories/ResumeRepository.js';
 import type { ResumeAnalyzer } from '../interfaces/ResumeAnalyzer.js';
 import type { ResumeStorage } from '../interfaces/ResumeStorage.js';
-import { ResumeParser } from '../../infrastructure/parsers/ResumeParser.js';
+import type { ResumeTextExtractor } from '../interfaces/ResumeTextExtractor.js';
 import { CalculateAtsScore } from './CalculateAtsScore.js';
 
 interface UploadResumeInput {
@@ -15,7 +15,7 @@ interface UploadResumeInput {
 export class UploadResume {
   constructor(
     private readonly resumeRepository: ResumeRepository,
-    private readonly resumeParser: ResumeParser,
+    private readonly resumeParser: ResumeTextExtractor,
     private readonly resumeAnalyzer: ResumeAnalyzer,
     private readonly calculateAtsScore: CalculateAtsScore,
     private readonly resumeStorage: ResumeStorage

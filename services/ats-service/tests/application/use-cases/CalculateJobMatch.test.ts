@@ -6,8 +6,8 @@ import type { JobMatchRepository } from '../../../src/domain/repositories/JobMat
 import type { JobMatcher } from '../../../src/application/interfaces/JobMatcher.js';
 import type { JobServiceClient } from '../../../src/application/interfaces/JobServiceClient.js';
 import type { ProfileServiceClient } from '../../../src/application/interfaces/ProfileServiceClient.js';
-
-import type { ResumeParser } from '../../../src/infrastructure/parsers/ResumeParser.js';
+import type { ResumeDocumentReader } from '../../../src/application/interfaces/ResumeDocumentReader.js';
+import type { ResumeTextExtractor } from '../../../src/application/interfaces/ResumeTextExtractor.js';
 import type { JobMatchAnalysis } from '../../../src/domain/entities/JobMatchAnalysis.js';
 
 describe('CalculateJobMatch', () => {
@@ -44,7 +44,7 @@ describe('CalculateJobMatch', () => {
     status: 'PUBLISHED',
   };
 
-  const validPdf = Buffer.from('%PDF-1.7 test resume content');
+  const resumeBuffer = Buffer.from('%PDF-1.7 test resume content');
 
   let profileServiceClient: {
     getMyWorkerProfile: ReturnType<typeof vi.fn>;
@@ -68,30 +68,8 @@ describe('CalculateJobMatch', () => {
     extractText: ReturnType<typeof vi.fn>;
   };
 
-  let fetchMock: ReturnType<typeof vi.fn>;
-
-  const mockDownload = (
-    buffer: Buffer = validPdf,
-    options: {
-      status?: number;
-      contentType?: string;
-      contentLength?: string;
-      responseUrl?: string;
-    } = {}
-  ) => {
-    const response = new Response(new Uint8Array(buffer), {
-      status: options.status ?? 200,
-      headers: {
-        'content-type': options.contentType ?? 'application/pdf',
-        ...(options.contentLength ? { 'content-length': options.contentLength } : {}),
-      },
-    });
-
-    Object.defineProperty(response, 'url', {
-      value: options.responseUrl ?? resumeUrl,
-    });
-
-    fetchMock.mockResolvedValue(response);
+  let resumeDocumentReader: {
+    download: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -122,23 +100,24 @@ describe('CalculateJobMatch', () => {
         .mockResolvedValue('Candidate has React and Node.js experience. '.repeat(3)),
     };
 
-    fetchMock = vi.fn();
-
-    vi.stubGlobal('fetch', fetchMock);
+    resumeDocumentReader = {
+      download: vi.fn().mockResolvedValue({
+        buffer: resumeBuffer,
+        mimeType: 'application/pdf',
+      }),
+    };
 
     useCase = new CalculateJobMatch(
       jobServiceClient as unknown as JobServiceClient,
       jobMatcher as unknown as JobMatcher,
       jobMatchRepository as unknown as JobMatchRepository,
       profileServiceClient as unknown as ProfileServiceClient,
-      resumeParser as unknown as ResumeParser
+      resumeDocumentReader as unknown as ResumeDocumentReader,
+      resumeParser as unknown as ResumeTextExtractor
     );
-
-    mockDownload();
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -190,7 +169,7 @@ describe('CalculateJobMatch', () => {
       'Worker profile does not match authenticated user.'
     );
 
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(resumeDocumentReader.download).not.toHaveBeenCalled();
   });
 
   it('should reject a missing profile resume', async () => {
@@ -201,93 +180,46 @@ describe('CalculateJobMatch', () => {
     await expect(useCase.execute('worker-1', 'job-1', 'access-token')).rejects.toThrow(
       'Please upload your resume'
     );
+
+    expect(resumeDocumentReader.download).not.toHaveBeenCalled();
   });
 
-  it('should reject an invalid resume URL', async () => {
-    profileServiceClient.getMyWorkerProfile.mockResolvedValue({
-      userId: 'worker-1',
-      resumeUrl: 'not-a-valid-url',
-    });
+  it('should pass the profile resume URL to the document reader', async () => {
+    await useCase.execute('worker-1', 'job-1', 'access-token');
 
-    await expect(useCase.execute('worker-1', 'job-1', 'access-token')).rejects.toThrow(
-      'Your profile resume URL is invalid.'
+    expect(resumeDocumentReader.download).toHaveBeenCalledWith(resumeUrl);
+  });
+
+  it('should propagate resume download errors', async () => {
+    resumeDocumentReader.download.mockRejectedValue(
+      new Error('Unable to download your profile resume.')
     );
-
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('should reject a non-Cloudinary resume URL', async () => {
-    profileServiceClient.getMyWorkerProfile.mockResolvedValue({
-      userId: 'worker-1',
-      resumeUrl: 'https://example.com/resume.pdf',
-    });
-
-    await expect(useCase.execute('worker-1', 'job-1', 'access-token')).rejects.toThrow(
-      'Unsupported profile resume storage URL.'
-    );
-  });
-
-  it('should reject an unsuccessful resume download', async () => {
-    mockDownload(validPdf, { status: 404 });
 
     await expect(useCase.execute('worker-1', 'job-1', 'access-token')).rejects.toThrow(
       'Unable to download your profile resume.'
     );
+
+    expect(resumeParser.extractText).not.toHaveBeenCalled();
   });
 
-  it('should reject a redirected download outside Cloudinary', async () => {
-    mockDownload(validPdf, {
-      responseUrl: 'https://evil.example.com/resume.pdf',
-    });
-
-    await expect(useCase.execute('worker-1', 'job-1', 'access-token')).rejects.toThrow(
-      'Invalid profile resume download location.'
-    );
-  });
-
-  it('should reject a download exceeding the declared size limit', async () => {
-    mockDownload(validPdf, {
-      contentLength: String(10 * 1024 * 1024 + 1),
-    });
-
-    await expect(useCase.execute('worker-1', 'job-1', 'access-token')).rejects.toThrow(
-      'Profile resume must be smaller than 10 MB.'
-    );
-  });
-
-  it('should reject an empty downloaded resume', async () => {
-    mockDownload(Buffer.alloc(0));
-
-    await expect(useCase.execute('worker-1', 'job-1', 'access-token')).rejects.toThrow(
-      'Profile resume is empty.'
-    );
-  });
-
-  it('should reject an invalid file format', async () => {
-    mockDownload(Buffer.from('This is not a PDF or DOCX file'), {
-      contentType: 'text/plain',
-    });
-
-    await expect(useCase.execute('worker-1', 'job-1', 'access-token')).rejects.toThrow(
-      'Profile resume must be a valid PDF or DOCX document.'
-    );
-  });
-
-  it('should accept a PDF based on its file signature', async () => {
+  it('should pass the downloaded document to the resume parser', async () => {
     await useCase.execute('worker-1', 'job-1', 'access-token');
 
-    expect(resumeParser.extractText).toHaveBeenCalledWith(validPdf, 'application/pdf');
+    expect(resumeParser.extractText).toHaveBeenCalledWith(resumeBuffer, 'application/pdf');
   });
 
-  it('should accept a DOCX based on its file signature', async () => {
-    const docx = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x01, 0x02]);
+  it('should support different document MIME types returned by the reader', async () => {
+    const docxBuffer = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x01, 0x02]);
 
-    mockDownload(docx, { contentType: 'application/octet-stream' });
+    resumeDocumentReader.download.mockResolvedValue({
+      buffer: docxBuffer,
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    });
 
     await useCase.execute('worker-1', 'job-1', 'access-token');
 
     expect(resumeParser.extractText).toHaveBeenCalledWith(
-      docx,
+      docxBuffer,
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     );
   });
@@ -384,6 +316,7 @@ describe('CalculateJobMatch', () => {
     const result = await useCase.getSavedMatches('worker-1', 'access-token');
 
     expect(result).toEqual([]);
+    expect(resumeDocumentReader.download).not.toHaveBeenCalled();
     expect(jobMatchRepository.findByWorkerAndResume).not.toHaveBeenCalled();
   });
 
@@ -396,6 +329,8 @@ describe('CalculateJobMatch', () => {
     await expect(useCase.getSavedMatches('worker-1', 'access-token')).rejects.toThrow(
       'Worker profile does not match authenticated user.'
     );
+
+    expect(resumeDocumentReader.download).not.toHaveBeenCalled();
   });
 
   it('should propagate saved match repository errors', async () => {
