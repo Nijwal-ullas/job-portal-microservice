@@ -17,6 +17,7 @@ import {
 
 import WorkerLayout from '../../layouts/WorkerLayout';
 import RecruiterLayout from '../../layouts/RecruiterLayout';
+import { useNotifications } from '../../hooks/useNotifications';
 
 import { AuthContext } from '../../context/AuthContext';
 
@@ -91,6 +92,8 @@ const Messages = () => {
 
   const [copiedApplicationId, setCopiedApplicationId] = useState(false);
 
+  const { markConversationAsRead, setActiveConversationId } = useNotifications();
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -115,6 +118,16 @@ const Messages = () => {
       );
     });
   }, [conversations, search, isWorker]);
+
+  useEffect(() => {
+    const conversationId = selectedConversation?.id ?? null;
+
+    setActiveConversationId(conversationId);
+
+    return () => {
+      setActiveConversationId(null);
+    };
+  }, [selectedConversation?.id, setActiveConversationId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -199,9 +212,18 @@ const Messages = () => {
 
         setMessages(result.messages);
 
-        void markMessagesAsRead(conversationId).catch((err) => {
-          console.error('Unable to mark messages as read:', err);
+        void Promise.all([
+          markMessagesAsRead(conversationId),
+          markConversationAsRead(conversationId),
+        ]).catch((err) => {
+          console.error('Unable to mark conversation as read:', err);
         });
+
+        setConversations((current) =>
+          current.map((conversation) =>
+            conversation.id === conversationId ? { ...conversation, unreadCount: 0 } : conversation
+          )
+        );
       } catch (err) {
         if (cancelled) return;
 
@@ -220,7 +242,7 @@ const Messages = () => {
     return () => {
       cancelled = true;
     };
-  }, [messageSocket, selectedConversation]);
+  }, [messageSocket, selectedConversation, markConversationAsRead]);
 
   useEffect(() => {
     if (!messageSocket) return;
@@ -238,6 +260,10 @@ const Messages = () => {
                 ...conversation,
                 lastMessage: incoming.content,
                 lastMessageAt: incoming.createdAt,
+                unreadCount:
+                  selectedConversation?.id === incoming.conversationId
+                    ? 0
+                    : (conversation.unreadCount ?? 0) + 1,
               }
             : conversation
         );
@@ -258,7 +284,10 @@ const Messages = () => {
           return [...current, incoming];
         });
 
-        void markMessagesAsRead(incoming.conversationId).catch(console.error);
+        void Promise.all([
+          markMessagesAsRead(incoming.conversationId),
+          markConversationAsRead(incoming.conversationId),
+        ]).catch(console.error);
 
         messageSocket.emit('message:read', {
           conversationId: incoming.conversationId,
@@ -275,7 +304,7 @@ const Messages = () => {
       messageSocket.off('disconnect', handleDisconnect);
       messageSocket.off('message:new', handleNewMessage);
     };
-  }, [messageSocket, selectedConversation]);
+  }, [messageSocket, selectedConversation, markConversationAsRead]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
@@ -466,9 +495,17 @@ const Messages = () => {
                           {conversation.participantName || otherParticipantRole}
                         </p>
 
-                        <span className="shrink-0 text-[11px] text-slate-400">
-                          {formatTime(conversation.lastMessageAt ?? conversation.updatedAt)}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="text-[11px] text-slate-400">
+                            {formatTime(conversation.lastMessageAt ?? conversation.updatedAt)}
+                          </span>
+
+                          {(conversation.unreadCount ?? 0) > 0 && (
+                            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 text-[10px] font-bold text-white">
+                              {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       {isWorker && conversation.participantCompany && (

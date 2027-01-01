@@ -14,6 +14,8 @@ import {
   // LockKeyhole,
 } from 'lucide-react';
 
+import { useNotifications } from '../../hooks/useNotifications';
+
 const mainLinks = [
   { label: 'Dashboard', path: '/recruiter/dashboard', icon: LayoutDashboard },
   { label: 'Create Job', path: '/recruiter/jobs/create', icon: PlusCircle },
@@ -38,6 +40,8 @@ const mainLinks = [
 // ];
 
 function RecruiterSidebar() {
+  const { unreadMessageCount } = useNotifications();
+
   return (
     <aside className="flex h-full w-full flex-col border-r border-slate-200 bg-white">
       <div className="border-b border-slate-100 px-6 py-5">
@@ -69,7 +73,13 @@ function RecruiterSidebar() {
                 }
               >
                 <Icon size={19} />
-                {label}
+                <span className="flex-1">{label}</span>
+
+                {label === 'Messages' && unreadMessageCount > 0 && (
+                  <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 text-[10px] font-bold text-white">
+                    {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
+                  </span>
+                )}
               </NavLink>
             ))}
           </div>

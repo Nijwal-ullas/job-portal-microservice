@@ -20,6 +20,8 @@ interface SidebarItem {
   comingSoon?: boolean;
 }
 
+import { useNotifications } from '../../hooks/useNotifications';
+
 const workspaceItems: SidebarItem[] = [
   {
     label: 'Overview',
@@ -90,6 +92,8 @@ const workspaceItems: SidebarItem[] = [
 // ];
 
 function SidebarSection({ title, items }: { title: string; items: SidebarItem[] }) {
+  const { unreadMessageCount } = useNotifications();
+
   return (
     <div className="mb-7">
       <h3 className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -132,7 +136,13 @@ function SidebarSection({ title, items }: { title: string; items: SidebarItem[] 
               }
             >
               <Icon size={18} />
-              <span>{item.label}</span>
+              <span className="flex-1">{item.label}</span>
+
+              {item.label === 'Messages' && unreadMessageCount > 0 && (
+                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 text-[10px] font-bold text-white">
+                  {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
+                </span>
+              )}
             </NavLink>
           );
         })}

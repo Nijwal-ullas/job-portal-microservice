@@ -81,6 +81,23 @@ export class MongoNotificationRepository implements NotificationRepository {
     return result.deletedCount > 0;
   }
 
+  async markConversationMessagesAsRead(conversationId: string, userId: string): Promise<number> {
+    const result = await NotificationModel.updateMany(
+      {
+        userId,
+        type: 'MESSAGE_RECEIVED',
+        referenceType: 'CONVERSATION',
+        referenceId: conversationId,
+        isRead: false,
+      },
+      {
+        $set: { isRead: true },
+      }
+    );
+
+    return result.modifiedCount;
+  }
+
   private toEntity(document: {
     _id: unknown;
     eventId: string;

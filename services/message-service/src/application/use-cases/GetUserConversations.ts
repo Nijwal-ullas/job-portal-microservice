@@ -3,6 +3,7 @@ import type { Conversation } from '../../domain/entities/Conversation.js';
 import type { AuthUserDirectory } from '../../application/interfaces/AuthUserDirectory.js';
 import type { RecruiterProfileReader } from '../../application/interfaces/RecruiterProfileReader.js';
 import type { JobDetailsReader } from '../../application/interfaces/JobDetailsReader.js';
+import type { MessageRepository } from '../../domain/repositories/MessageRepository.js';
 
 import { MessageError } from '../errors/MessageError.js';
 
@@ -10,6 +11,7 @@ interface ConversationWithParticipant extends Conversation {
   participantName: string;
   participantCompany?: string;
   jobTitle: string;
+  unreadCount: number;
 }
 
 interface GetUserConversationsInput {
@@ -22,7 +24,8 @@ export class GetUserConversations {
     private readonly conversationRepository: ConversationRepository,
     private readonly authServiceClient: AuthUserDirectory,
     private readonly profileServiceClient: RecruiterProfileReader,
-    private readonly jobServiceClient: JobDetailsReader
+    private readonly jobServiceClient: JobDetailsReader,
+    private readonly messageRepository: MessageRepository
   ) {}
 
   async execute(input: GetUserConversationsInput): Promise<ConversationWithParticipant[]> {
@@ -34,8 +37,18 @@ export class GetUserConversations {
 
     const conversations = await this.conversationRepository.findByParticipantId(userId);
 
+    const conversationsWithUnreadCounts = await Promise.all(
+      conversations.map(async (conversation) => ({
+        conversation,
+        unreadCount: await this.messageRepository.countUnreadByConversation(
+          conversation.id,
+          userId
+        ),
+      }))
+    );
+
     return Promise.all(
-      conversations.map(async (conversation) => {
+      conversationsWithUnreadCounts.map(async ({ conversation, unreadCount }) => {
         if (role === 'WORKER') {
           const [recruiter, job] = await Promise.all([
             this.profileServiceClient.getRecruiterByUserId(conversation.recruiterId),
@@ -46,6 +59,7 @@ export class GetUserConversations {
             participantName: recruiter?.recruiterName ?? 'Recruiter',
             participantCompany: recruiter?.companyName,
             jobTitle: job?.jobTitle ?? 'Job unavailable',
+            unreadCount,
           });
         }
 
@@ -57,6 +71,7 @@ export class GetUserConversations {
         return Object.assign(conversation, {
           participantName: worker?.name ?? 'Worker',
           jobTitle: job?.jobTitle ?? 'Job unavailable',
+          unreadCount,
         });
       })
     );

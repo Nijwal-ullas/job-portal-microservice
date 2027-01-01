@@ -1,28 +1,48 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-
 import { useAuth } from '../hooks/useAuth';
-
 import {
   deleteNotification,
   getNotifications,
   getUnreadCount,
   markAllNotificationsAsRead,
   markNotificationAsRead,
+  markConversationMessagesAsRead,
 } from '../services/notificationService';
-
 import type { Notification } from '../services/notificationService';
-
 import { createNotificationSocket } from '../services/socket';
-
 import { NotificationContext } from './NotificationContext';
+import { getMyConversations } from '../services/messageService';
 
 export const NotificationProvider = ({ children }: { children: ReactNode }) => {
   const { accessToken, user } = useAuth();
 
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [messageUnreadCount, setMessageUnreadCount] = useState(0);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+
+  const refreshMessageUnreadCount = useCallback(async () => {
+    if (!accessToken || !user) {
+      setMessageUnreadCount(0);
+      return;
+    }
+
+    try {
+      const conversations = await getMyConversations();
+
+      const totalUnread = conversations.reduce(
+        (total, conversation) => total + (conversation.unreadCount ?? 0),
+        0
+      );
+
+      setMessageUnreadCount(totalUnread);
+    } catch (error) {
+      console.error('Failed to refresh unread message count:', error);
+    }
+  }, [accessToken, user]);
 
   const refreshNotifications = useCallback(async () => {
     if (!accessToken || !user) return;
@@ -34,10 +54,12 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
       setTotal(listResponse.total);
       setUnreadCount(count);
       setPage(1);
+
+      await refreshMessageUnreadCount();
     } catch (error) {
       console.error('Failed to load notifications:', error);
     }
-  }, [accessToken, user]);
+  }, [accessToken, user, refreshMessageUnreadCount]);
 
   const loadMore = useCallback(async () => {
     if (!accessToken || !user || notifications.length >= total) return;
@@ -71,12 +93,16 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
         if (existing && !existing.isRead && updated.isRead) {
           setUnreadCount((count) => Math.max(0, count - 1));
         }
+
+        if (existing?.type === 'MESSAGE_RECEIVED') {
+          await refreshMessageUnreadCount();
+        }
       } catch (error) {
         console.error('Failed to mark notification as read:', error);
         throw error;
       }
     },
-    [notifications]
+    [notifications, refreshMessageUnreadCount]
   );
 
   const markAllAsRead = useCallback(async () => {
@@ -92,6 +118,33 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
+  const markConversationAsRead = useCallback(
+    async (conversationId: string) => {
+      try {
+        await markConversationMessagesAsRead(conversationId);
+
+        setNotifications((previous) =>
+          previous.map((notification) =>
+            notification.type === 'MESSAGE_RECEIVED' &&
+            notification.referenceType === 'CONVERSATION' &&
+            notification.referenceId === conversationId
+              ? { ...notification, isRead: true }
+              : notification
+          )
+        );
+
+        const count = await getUnreadCount();
+        setUnreadCount(count);
+
+        await refreshMessageUnreadCount();
+      } catch (error) {
+        console.error('Failed to mark conversation notifications as read:', error);
+        throw error;
+      }
+    },
+    [refreshMessageUnreadCount]
+  );
+
   const removeNotification = useCallback(
     async (id: string) => {
       try {
@@ -106,16 +159,30 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
         if (notification && !notification.isRead) {
           setUnreadCount((count) => Math.max(0, count - 1));
         }
+
+        if (notification?.type === 'MESSAGE_RECEIVED') {
+          await refreshMessageUnreadCount();
+        }
       } catch (error) {
         console.error('Failed to delete notification:', error);
         throw error;
       }
     },
-    [notifications]
+    [notifications, refreshMessageUnreadCount]
   );
 
   useEffect(() => {
-    if (!accessToken || !user) return;
+    if (!accessToken || !user) {
+      const resetNotifications = () => {
+        setNotifications([]);
+        setUnreadCount(0);
+        setMessageUnreadCount(0);
+        setTotal(0);
+      };
+
+      queueMicrotask(resetNotifications);
+      return;
+    }
 
     let active = true;
 
@@ -132,6 +199,8 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
         setTotal(listResponse.total);
         setUnreadCount(count);
         setPage(1);
+
+        await refreshMessageUnreadCount();
       } catch (error) {
         console.error('Failed to load notifications:', error);
       }
@@ -147,6 +216,31 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
 
     socket.on('notification:new', (notification: Notification) => {
       if (!active) return;
+
+      if (notification.type === 'MESSAGE_RECEIVED') {
+        void refreshMessageUnreadCount();
+      }
+
+      const isActiveConversationMessage =
+        notification.type === 'MESSAGE_RECEIVED' &&
+        notification.referenceType === 'CONVERSATION' &&
+        notification.referenceId === activeConversationId;
+
+      if (isActiveConversationMessage) {
+        const readNotification = { ...notification, isRead: true };
+
+        setNotifications((previous) => {
+          if (previous.some((item) => item.id === notification.id)) {
+            return previous.map((item) => (item.id === notification.id ? readNotification : item));
+          }
+
+          return [readNotification, ...previous];
+        });
+
+        void markConversationAsRead(notification.referenceId!).catch(console.error);
+
+        return;
+      }
 
       setNotifications((previous) => {
         if (previous.some((item) => item.id === notification.id)) {
@@ -174,19 +268,24 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
       socket.disconnect();
       socket.removeAllListeners();
     };
-  }, [accessToken, user]);
+  }, [accessToken, user, activeConversationId, markConversationAsRead, refreshMessageUnreadCount]);
 
   return (
     <NotificationContext.Provider
       value={{
         notifications: accessToken && user ? notifications : [],
         unreadCount: accessToken && user ? unreadCount : 0,
+        unreadMessageCount: accessToken && user ? messageUnreadCount : 0,
         total: accessToken && user ? total : 0,
         loadMore,
         markAsRead,
         markAllAsRead,
+        markConversationAsRead,
         removeNotification,
         refreshNotifications,
+        refreshMessageUnreadCount,
+        activeConversationId,
+        setActiveConversationId,
       }}
     >
       {children}

@@ -44,5 +44,12 @@ export const createNotificationRoutes = (
     controller.deleteNotification
   );
 
+  router.patch(
+    '/conversations/:conversationId/read',
+    authenticate,
+    authorizeRole('WORKER', 'RECRUITER', 'ADMIN'),
+    controller.markConversationMessagesAsRead
+  );
+
   return router;
 };

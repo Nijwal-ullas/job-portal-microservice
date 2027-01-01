@@ -69,3 +69,11 @@ export const markAllNotificationsAsRead = async (): Promise<void> => {
 export const deleteNotification = async (notificationId: string): Promise<void> => {
   await api.delete(`/notifications/${notificationId}`);
 };
+
+export const markConversationMessagesAsRead = async (conversationId: string): Promise<number> => {
+  const response = await api.patch<ApiResponse<{ modifiedCount: number }>>(
+    `/notifications/conversations/${conversationId}/read`
+  );
+
+  return response.data.data.modifiedCount;
+};

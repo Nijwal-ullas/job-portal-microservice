@@ -76,6 +76,14 @@ export class MongoMessageRepository implements MessageRepository {
     return document ? this.toDomain(document) : null;
   }
 
+  async countUnreadByConversation(conversationId: string, receiverId: string): Promise<number> {
+    return MessageModel.countDocuments({
+      conversationId,
+      receiverId,
+      status: { $in: ['SENT', 'DELIVERED'] },
+    });
+  }
+
   private toDomain(document: {
     _id: { toString(): string };
     conversationId: string;

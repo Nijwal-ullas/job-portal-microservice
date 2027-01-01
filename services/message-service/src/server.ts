@@ -62,7 +62,8 @@ const getUserConversations = new GetUserConversations(
   conversationRepository,
   authServiceClient,
   profileServiceClient,
-  jobServiceClient
+  jobServiceClient,
+  messageRepository
 );
 
 const sendMessage = new SendMessage(

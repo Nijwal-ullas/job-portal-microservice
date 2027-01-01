@@ -14,6 +14,7 @@ export interface Conversation {
   lastMessage?: string;
   lastMessageAt?: string;
   status: 'ACTIVE' | 'CLOSED';
+  unreadCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -56,25 +57,22 @@ export const getMyConversations = async (): Promise<Conversation[]> => {
   return (response.data.data ?? []).map((item) => {
     const conversation = unwrapEntity<Conversation>(item);
 
-    if (item && typeof item === 'object') {
-      const extra = item as {
-        participantName?: string;
-        participantCompany?: string;
-        jobTitle?: string;
-      };
-
-      return {
-        ...conversation,
-        participantName: extra.participantName ?? 'Unknown',
-        participantCompany: extra.participantCompany,
-        jobTitle: extra.jobTitle ?? conversation.jobTitle ?? 'Job unavailable',
-      };
-    }
+    const extra =
+      item && typeof item === 'object'
+        ? (item as {
+            participantName?: string;
+            participantCompany?: string;
+            jobTitle?: string;
+            unreadCount?: number;
+          })
+        : {};
 
     return {
       ...conversation,
-      participantName: 'Unknown',
-      jobTitle: conversation.jobTitle ?? 'Job unavailable',
+      participantName: extra.participantName ?? 'Unknown',
+      participantCompany: extra.participantCompany,
+      jobTitle: extra.jobTitle ?? conversation.jobTitle ?? 'Job unavailable',
+      unreadCount: extra.unreadCount ?? conversation.unreadCount ?? 0,
     };
   });
 };

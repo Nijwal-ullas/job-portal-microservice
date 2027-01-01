@@ -5,6 +5,7 @@ import type { GetUnreadCount } from '../../application/use-cases/GetUnreadCount.
 import type { MarkNotificationAsRead } from '../../application/use-cases/MarkNotificationAsRead.js';
 import type { MarkAllNotificationsAsRead } from '../../application/use-cases/MarkAllNotificationsAsRead.js';
 import type { DeleteNotification } from '../../application/use-cases/DeleteNotification.js';
+import type { MarkConversationMessagesAsRead } from '../../application/use-cases/MarkConversationMessagesAsRead.js';
 
 export class NotificationController {
   constructor(
@@ -12,7 +13,8 @@ export class NotificationController {
     private readonly getUnreadCountUseCase: GetUnreadCount,
     private readonly markNotificationAsReadUseCase: MarkNotificationAsRead,
     private readonly markAllNotificationsAsReadUseCase: MarkAllNotificationsAsRead,
-    private readonly deleteNotificationUseCase: DeleteNotification
+    private readonly deleteNotificationUseCase: DeleteNotification,
+    private readonly markConversationMessagesAsReadUseCase: MarkConversationMessagesAsRead
   ) {}
 
   getNotifications = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -121,6 +123,29 @@ export class NotificationController {
       res.status(200).json({
         success: true,
         message: 'Notification deleted successfully',
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  markConversationMessagesAsRead = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const user = res.locals.user as { userId: string };
+
+      const modifiedCount = await this.markConversationMessagesAsReadUseCase.execute(
+        req.params.conversationId as string,
+        user.userId
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Conversation message notifications marked as read',
+        data: { modifiedCount },
       });
     } catch (error) {
       next(error);

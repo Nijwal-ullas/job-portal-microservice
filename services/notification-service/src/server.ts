@@ -17,6 +17,7 @@ import { MarkNotificationAsRead } from './application/use-cases/MarkNotification
 import { MarkAllNotificationsAsRead } from './application/use-cases/MarkAllNotificationsAsRead.js';
 import { DeleteNotification } from './application/use-cases/DeleteNotification.js';
 import { CreateNotification } from './application/use-cases/CreateNotification.js';
+import { MarkConversationMessagesAsRead } from './application/use-cases/MarkConversationMessagesAsRead.js';
 
 import { NotificationController } from './presentation/controllers/NotificationController.js';
 
@@ -49,9 +50,8 @@ const getNotifications = new GetNotifications(notificationRepository);
 const getUnreadCount = new GetUnreadCount(notificationRepository);
 
 const markNotificationAsRead = new MarkNotificationAsRead(notificationRepository);
-
+const markConversationMessagesAsRead = new MarkConversationMessagesAsRead(notificationRepository);
 const markAllNotificationsAsRead = new MarkAllNotificationsAsRead(notificationRepository);
-
 const deleteNotification = new DeleteNotification(notificationRepository);
 
 const notificationController = new NotificationController(
@@ -59,7 +59,8 @@ const notificationController = new NotificationController(
   getUnreadCount,
   markNotificationAsRead,
   markAllNotificationsAsRead,
-  deleteNotification
+  deleteNotification,
+  markConversationMessagesAsRead
 );
 
 const notificationRoutes = createNotificationRoutes(notificationController, authenticate);
