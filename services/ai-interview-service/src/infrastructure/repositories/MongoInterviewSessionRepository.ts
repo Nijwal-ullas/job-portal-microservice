@@ -25,6 +25,8 @@ export class MongoInterviewSessionRepository implements InterviewSessionReposito
       evaluatedAt: document.evaluatedAt,
       totalScore: document.totalScore,
       evaluation: document.evaluation,
+      recordingConsent: document.recordingConsent,
+      recordings: document.recordings ?? [],
       createdAt: document.createdAt,
       updatedAt: document.updatedAt,
     };
@@ -47,6 +49,8 @@ export class MongoInterviewSessionRepository implements InterviewSessionReposito
       evaluatedAt: session.evaluatedAt,
       totalScore: session.totalScore,
       evaluation: session.evaluation,
+      recordingConsent: session.recordingConsent,
+      recordings: session.recordings,
     });
 
     return this.toDomain(document);
@@ -93,6 +97,8 @@ export class MongoInterviewSessionRepository implements InterviewSessionReposito
         evaluatedAt: session.evaluatedAt,
         totalScore: session.totalScore,
         evaluation: session.evaluation,
+        recordingConsent: session.recordingConsent,
+        recordings: session.recordings,
       },
       {
         new: true,

@@ -28,7 +28,9 @@ import { getRecruiterJobMatch, type JobMatchAnalysis } from '../../services/atsS
 import {
   getRecruiterInterviewReport,
   evaluateRecruiterInterview,
+  getRecruiterRecordingPlayback,
   type RecruiterInterviewReport,
+  type InterviewRecordingType,
 } from '../../services/interviewService';
 
 import { getWorkerProfileByUserId, type WorkerProfile } from '../../services/profileService';
@@ -110,6 +112,55 @@ const Applicants = () => {
   const [expandedJobs, setExpandedJobs] = useState<string[]>([]);
   const [selectedApplicant, setSelectedApplicant] = useState<ApplicantWithProfile | null>(null);
   const [evaluatingApplicationId, setEvaluatingApplicationId] = useState<string | null>(null);
+
+  const [recordingUrls, setRecordingUrls] = useState<
+    Partial<Record<InterviewRecordingType, string>>
+  >({});
+
+  const [loadingRecordingType, setLoadingRecordingType] = useState<InterviewRecordingType | null>(
+    null
+  );
+
+  const [recordingErrors, setRecordingErrors] = useState<
+    Partial<Record<InterviewRecordingType, string>>
+  >({});
+
+  const loadRecording = async (recordingType: InterviewRecordingType) => {
+    const sessionId = selectedApplicant?.interviewReport?.sessionId;
+
+    if (!sessionId) {
+      setRecordingErrors((previous) => ({
+        ...previous,
+        [recordingType]: 'Interview session ID is unavailable.',
+      }));
+      return;
+    }
+
+    try {
+      setLoadingRecordingType(recordingType);
+
+      setRecordingErrors((previous) => ({
+        ...previous,
+        [recordingType]: '',
+      }));
+
+      const result = await getRecruiterRecordingPlayback(sessionId, recordingType);
+
+      setRecordingUrls((previous) => ({
+        ...previous,
+        [recordingType]: result.playbackUrl,
+      }));
+    } catch (error) {
+      console.error(`Failed to load ${recordingType} recording:`, error);
+
+      setRecordingErrors((previous) => ({
+        ...previous,
+        [recordingType]: 'Unable to load recording. Please try again.',
+      }));
+    } finally {
+      setLoadingRecordingType(null);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -1174,6 +1225,81 @@ const Applicants = () => {
                       Status: {selectedApplicant.interviewReport?.status || 'UNAVAILABLE'}
                     </span>
                   </div>
+
+                  {selectedApplicant.interviewReport?.sessionId &&
+                    ['SUBMITTED', 'EVALUATED'].includes(
+                      selectedApplicant.interviewReport.status
+                    ) && (
+                      <div className="mt-5 border-t border-purple-100 pt-5">
+                        <h4 className="text-sm font-semibold text-slate-900">
+                          Interview Recordings
+                        </h4>
+
+                        <p className="mt-1 text-xs text-slate-500">
+                          Review the candidate's webcam and shared-screen recordings.
+                        </p>
+
+                        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+                          {(['WEBCAM', 'SCREEN'] as const).map((recordingType) => {
+                            const recordingUrl = recordingUrls[recordingType];
+                            const isLoading = loadingRecordingType === recordingType;
+                            const recordingError = recordingErrors[recordingType];
+
+                            return (
+                              <div
+                                key={recordingType}
+                                className="rounded-xl border border-slate-200 bg-white p-4"
+                              >
+                                <h5 className="text-sm font-semibold text-slate-800">
+                                  {recordingType === 'WEBCAM'
+                                    ? 'Webcam Recording'
+                                    : 'Screen Recording'}
+                                </h5>
+
+                                {recordingUrl ? (
+                                  <video
+                                    key={recordingUrl}
+                                    src={recordingUrl}
+                                    controls
+                                    playsInline
+                                    preload="metadata"
+                                    className="mt-3 aspect-video w-full rounded-lg bg-black"
+                                  />
+                                ) : (
+                                  <div className="mt-3 flex aspect-video items-center justify-center rounded-lg bg-slate-100">
+                                    <p className="text-sm text-slate-500">
+                                      {isLoading ? 'Loading recording...' : 'Recording not loaded'}
+                                    </p>
+                                  </div>
+                                )}
+
+                                {recordingError && (
+                                  <p className="mt-2 text-xs text-red-600">{recordingError}</p>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => void loadRecording(recordingType)}
+                                  disabled={loadingRecordingType !== null}
+                                  className="mt-3 inline-flex items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  {isLoading ? (
+                                    <>
+                                      <Loader2 size={16} className="animate-spin" />
+                                      Loading...
+                                    </>
+                                  ) : recordingUrl ? (
+                                    'Refresh Recording'
+                                  ) : (
+                                    'Load Recording'
+                                  )}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                   {!selectedApplicant.interviewReport ? (
                     <p className="mt-4 text-sm text-slate-500">

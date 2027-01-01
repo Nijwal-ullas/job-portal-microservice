@@ -7,6 +7,11 @@ import { SubmitInterview } from '../../application/use-cases/SubmitInterview.js'
 import { GetWorkerInterviewStatuses } from '../../application/use-cases/GetWorkerInterviewStatuses.js';
 import { EvaluateSubmittedInterview } from '../../application/use-cases/EvaluateSubmittedInterview.js';
 import { GetRecruiterInterviewReport } from '../../application/use-cases/GetRecruiterInterviewReport.js';
+import { AcceptRecordingConsent } from '../../application/use-cases/AcceptRecordingConsent.js';
+import { CreateRecordingUploadSignature } from '../../application/use-cases/CreateRecordingUploadSignature.js';
+import { SaveUploadedRecording } from '../../application/use-cases/SaveUploadedRecording.js';
+import { CreateRecruiterRecordingPlaybackUrl } from '../../application/use-cases/CreateRecruiterRecordingPlaybackUrl.js';
+import type { InterviewRecordingType } from '../../domain/entities/InterviewSession.js';
 
 export class InterviewController {
   constructor(
@@ -16,7 +21,11 @@ export class InterviewController {
     private readonly submitInterview: SubmitInterview,
     private readonly getWorkerInterviewStatuses: GetWorkerInterviewStatuses,
     private readonly evaluateSubmittedInterview: EvaluateSubmittedInterview,
-    private readonly getRecruiterInterviewReport: GetRecruiterInterviewReport
+    private readonly getRecruiterInterviewReport: GetRecruiterInterviewReport,
+    private readonly acceptRecordingConsentUseCase: AcceptRecordingConsent,
+    private readonly createRecordingUploadSignatureUseCase: CreateRecordingUploadSignature,
+    private readonly saveUploadedRecordingUseCase: SaveUploadedRecording,
+    private readonly createRecruiterRecordingPlaybackUrlUseCase: CreateRecruiterRecordingPlaybackUrl
   ) {}
 
   generateQuestions = async (req: Request, res: Response): Promise<void> => {
@@ -132,6 +141,201 @@ export class InterviewController {
           : message.includes('not found') || message.includes('access denied')
             ? 404
             : 500;
+
+      res.status(statusCode).json({
+        success: false,
+        message,
+      });
+    }
+  };
+
+  acceptRecordingConsent = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const rawSessionId = req.params.sessionId;
+      const sessionId = Array.isArray(rawSessionId) ? rawSessionId[0] : rawSessionId;
+
+      const workerId = req.headers['x-authenticated-user-id'];
+      const userRole = req.headers['x-authenticated-user-role'];
+
+      if (typeof workerId !== 'string' || !workerId.trim()) {
+        res.status(401).json({
+          success: false,
+          message: 'Authenticated worker identity is required',
+        });
+        return;
+      }
+
+      if (userRole !== 'WORKER') {
+        res.status(403).json({
+          success: false,
+          message: 'Only workers can provide recording consent',
+        });
+        return;
+      }
+
+      const result = await this.acceptRecordingConsentUseCase.execute({
+        sessionId: typeof sessionId === 'string' ? sessionId : '',
+        workerId,
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Recording consent saved successfully',
+        data: result,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to save recording consent';
+
+      const statusCode = message.includes('Access denied')
+        ? 403
+        : message.includes('not found')
+          ? 404
+          : message.includes('already been provided')
+            ? 409
+            : 400;
+
+      console.error('Recording consent error:', error);
+
+      res.status(statusCode).json({
+        success: false,
+        message,
+      });
+    }
+  };
+
+  createRecordingUploadSignature = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const rawSessionId = req.params.sessionId;
+      const sessionId = Array.isArray(rawSessionId) ? rawSessionId[0] : rawSessionId;
+
+      const workerId = req.headers['x-authenticated-user-id'];
+      const userRole = req.headers['x-authenticated-user-role'];
+
+      if (typeof workerId !== 'string' || !workerId.trim()) {
+        res.status(401).json({
+          success: false,
+          message: 'Authenticated worker identity is required',
+        });
+        return;
+      }
+
+      if (userRole !== 'WORKER') {
+        res.status(403).json({
+          success: false,
+          message: 'Only workers can upload interview recordings',
+        });
+        return;
+      }
+
+      const { recordingType } = req.body as {
+        recordingType?: string;
+      };
+
+      if (recordingType !== 'WEBCAM' && recordingType !== 'SCREEN') {
+        res.status(400).json({
+          success: false,
+          message: 'Recording type must be WEBCAM or SCREEN',
+        });
+        return;
+      }
+
+      const result = await this.createRecordingUploadSignatureUseCase.execute({
+        sessionId: typeof sessionId === 'string' ? sessionId : '',
+        workerId,
+        recordingType,
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Recording upload signature generated successfully',
+        data: result,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Failed to generate recording upload signature';
+
+      const statusCode = message.includes('Access denied')
+        ? 403
+        : message.includes('not found')
+          ? 404
+          : 400;
+
+      console.error('Recording signature error:', error);
+
+      res.status(statusCode).json({
+        success: false,
+        message,
+      });
+    }
+  };
+
+  saveUploadedRecording = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const rawSessionId = req.params.sessionId;
+      const sessionId = Array.isArray(rawSessionId) ? rawSessionId[0] : rawSessionId;
+
+      const workerId = req.headers['x-authenticated-user-id'];
+      const userRole = req.headers['x-authenticated-user-role'];
+
+      if (typeof workerId !== 'string' || !workerId.trim()) {
+        res.status(401).json({
+          success: false,
+          message: 'Authenticated worker identity is required',
+        });
+        return;
+      }
+
+      if (userRole !== 'WORKER') {
+        res.status(403).json({
+          success: false,
+          message: 'Only workers can save interview recordings',
+        });
+        return;
+      }
+
+      const { recordingType, publicId } = req.body as {
+        recordingType?: string;
+        publicId?: string;
+      };
+
+      if (recordingType !== 'WEBCAM' && recordingType !== 'SCREEN') {
+        res.status(400).json({
+          success: false,
+          message: 'Recording type must be WEBCAM or SCREEN',
+        });
+        return;
+      }
+
+      if (typeof publicId !== 'string' || !publicId.trim()) {
+        res.status(400).json({
+          success: false,
+          message: 'Recording public ID is required',
+        });
+        return;
+      }
+
+      const result = await this.saveUploadedRecordingUseCase.execute({
+        sessionId: typeof sessionId === 'string' ? sessionId : '',
+        workerId,
+        recordingType,
+        publicId,
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Interview recording verified and saved successfully',
+        data: result,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to save interview recording';
+
+      const statusCode = message.includes('Access denied')
+        ? 403
+        : message.includes('not found')
+          ? 404
+          : 400;
+
+      console.error('Save recording error:', error);
 
       res.status(statusCode).json({
         success: false,
@@ -454,6 +658,72 @@ export class InterviewController {
           : message.includes('Only submitted')
             ? 409
             : 500;
+
+      res.status(statusCode).json({
+        success: false,
+        message,
+      });
+    }
+  };
+
+  getRecruiterRecordingPlayback = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const rawSessionId = req.params.sessionId;
+      const sessionId = Array.isArray(rawSessionId) ? rawSessionId[0] : rawSessionId;
+
+      const recruiterId = req.headers['x-authenticated-user-id'];
+      const userRole = req.headers['x-authenticated-user-role'];
+
+      if (userRole !== 'RECRUITER') {
+        res.status(403).json({
+          success: false,
+          message: 'Only recruiters can access interview recordings',
+        });
+        return;
+      }
+
+      if (typeof recruiterId !== 'string' || !recruiterId.trim()) {
+        res.status(401).json({
+          success: false,
+          message: 'Authenticated recruiter identity is required',
+        });
+        return;
+      }
+
+      const { recordingType } = req.query;
+
+      if (recordingType !== 'WEBCAM' && recordingType !== 'SCREEN') {
+        res.status(400).json({
+          success: false,
+          message: 'Recording type must be WEBCAM or SCREEN',
+        });
+        return;
+      }
+
+      const result = await this.createRecruiterRecordingPlaybackUrlUseCase.execute({
+        sessionId: typeof sessionId === 'string' ? sessionId : '',
+        recruiterId,
+        recordingType: recordingType as InterviewRecordingType,
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Recording playback URL generated successfully',
+        data: result,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Failed to generate recording playback URL';
+
+      const statusCode = message.includes('Access denied')
+        ? 403
+        : message.includes('not found')
+          ? 404
+          : message.includes('required') || message.includes('Invalid')
+            ? 400
+            : 500;
+
+      console.error('Recruiter recording playback error:', error);
 
       res.status(statusCode).json({
         success: false,

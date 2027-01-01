@@ -35,6 +35,18 @@ interface StartInterviewResponse {
   data: InterviewSession;
 }
 
+interface RecordingConsentApiResponse {
+  success: boolean;
+  message: string;
+  data: {
+    sessionId: string;
+    recordingConsent: {
+      acceptedAt: string;
+      policyVersion: string;
+    };
+  };
+}
+
 export interface SaveInterviewAnswerResponse {
   sessionId: string;
   status: InterviewSessionStatus;
@@ -128,6 +140,121 @@ export const startInterview = async (applicationId: string): Promise<InterviewSe
   return response.data.data;
 };
 
+export const acceptRecordingConsent = async (
+  sessionId: string
+): Promise<RecordingConsentApiResponse['data']> => {
+  const response = await api.post<RecordingConsentApiResponse>(
+    `/ai-interviews/${encodeURIComponent(sessionId)}/recording-consent`
+  );
+
+  return response.data.data;
+};
+
+export type InterviewRecordingType = 'WEBCAM' | 'SCREEN';
+
+export interface RecruiterRecordingPlayback {
+  recordingType: InterviewRecordingType;
+  playbackUrl: string;
+  expiresAt: string | number;
+}
+
+interface RecruiterRecordingPlaybackApiResponse {
+  success: boolean;
+  message: string;
+  data: RecruiterRecordingPlayback;
+}
+
+interface RecordingUploadSignatureResponse {
+  success: boolean;
+  message: string;
+  data: {
+    sessionId: string;
+    recordingType: InterviewRecordingType;
+    cloudName: string;
+    apiKey: string;
+    timestamp: number;
+    publicId: string;
+    signature: string;
+    resourceType: 'video';
+    deliveryType: 'authenticated';
+  };
+}
+
+interface SaveUploadedRecordingResponse {
+  success: boolean;
+  message: string;
+  data: {
+    sessionId: string;
+    recordingType: InterviewRecordingType;
+    status: 'UPLOADED';
+  };
+}
+
+export const getRecordingUploadSignature = async (
+  sessionId: string,
+  recordingType: InterviewRecordingType
+) => {
+  const response = await api.post<RecordingUploadSignatureResponse>(
+    `/ai-interviews/${encodeURIComponent(sessionId)}/recording-upload-signature`,
+    { recordingType }
+  );
+
+  return response.data.data;
+};
+
+export const uploadInterviewRecording = async (
+  file: Blob,
+  signature: Awaited<ReturnType<typeof getRecordingUploadSignature>>
+): Promise<string> => {
+  const formData = new FormData();
+
+  formData.append('file', file, `${signature.recordingType.toLowerCase()}.webm`);
+  formData.append('api_key', signature.apiKey);
+  formData.append('timestamp', String(signature.timestamp));
+  formData.append('signature', signature.signature);
+  formData.append('public_id', signature.publicId);
+  formData.append('type', signature.deliveryType);
+  formData.append('overwrite', 'false');
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${signature.cloudName}/video/upload`,
+    {
+      method: 'POST',
+      body: formData,
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error('Failed to upload interview recording to Cloudinary');
+  }
+
+  const result = (await response.json()) as {
+    public_id: string;
+  };
+
+  if (!result.public_id) {
+    throw new Error('Cloudinary did not return a recording public ID');
+  }
+
+  return result.public_id;
+};
+
+export const completeInterviewRecording = async (
+  sessionId: string,
+  recordingType: InterviewRecordingType,
+  publicId: string
+) => {
+  const response = await api.post<SaveUploadedRecordingResponse>(
+    `/ai-interviews/${encodeURIComponent(sessionId)}/recordings/complete`,
+    {
+      recordingType,
+      publicId,
+    }
+  );
+
+  return response.data.data;
+};
+
 export const saveInterviewAnswer = async (
   sessionId: string,
   questionNumber: number,
@@ -185,6 +312,20 @@ export const evaluateRecruiterInterview = async (
 ): Promise<EvaluateRecruiterInterviewApiResponse['data']> => {
   const response = await api.post<EvaluateRecruiterInterviewApiResponse>(
     `/ai-interviews/recruiter/applications/${encodeURIComponent(applicationId)}/evaluate`
+  );
+
+  return response.data.data;
+};
+
+export const getRecruiterRecordingPlayback = async (
+  sessionId: string,
+  recordingType: InterviewRecordingType
+): Promise<RecruiterRecordingPlayback> => {
+  const response = await api.get<RecruiterRecordingPlaybackApiResponse>(
+    `/ai-interviews/recruiter/sessions/${encodeURIComponent(sessionId)}/recording-playback`,
+    {
+      params: { recordingType },
+    }
   );
 
   return response.data.data;

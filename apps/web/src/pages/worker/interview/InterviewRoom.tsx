@@ -27,6 +27,11 @@ import {
   startInterview,
   saveInterviewAnswer,
   submitInterview,
+  acceptRecordingConsent,
+  getRecordingUploadSignature,
+  uploadInterviewRecording,
+  completeInterviewRecording,
+  type InterviewRecordingType,
   type InterviewQuestion as ApiInterviewQuestion,
 } from '../../../services/interviewService';
 
@@ -97,6 +102,34 @@ const InterviewRoom = () => {
   const cameraVideoRef = useRef<HTMLVideoElement>(null);
   const screenVideoRef = useRef<HTMLVideoElement>(null);
 
+  const webcamRecorderRef = useRef<MediaRecorder | null>(null);
+  const screenRecorderRef = useRef<MediaRecorder | null>(null);
+
+  const recordingChunksRef = useRef<Record<InterviewRecordingType, Blob[]>>({
+    WEBCAM: [],
+    SCREEN: [],
+  });
+
+  const recordingBlobsRef = useRef<Record<InterviewRecordingType, Blob | null>>({
+    WEBCAM: null,
+    SCREEN: null,
+  });
+
+  const uploadedRecordingIdsRef = useRef<Record<InterviewRecordingType, string | null>>({
+    WEBCAM: null,
+    SCREEN: null,
+  });
+
+  const completedRecordingTypesRef = useRef<Record<InterviewRecordingType, boolean>>({
+    WEBCAM: false,
+    SCREEN: false,
+  });
+
+  const [hasRecordingConsent, setHasRecordingConsent] = useState(false);
+  const [isStartingRecording, setIsStartingRecording] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingError, setRecordingError] = useState('');
+
   const { cameraStream, screenStream, isOnline, stopMedia } = useInterviewSession();
 
   const [questions, setQuestions] = useState<InterviewQuestion[]>([]);
@@ -119,7 +152,148 @@ const InterviewRoom = () => {
   const [isSavingAnswer, setIsSavingAnswer] = useState(false);
   const [saveError, setSaveError] = useState('');
 
-  // Start with an empty editor whenever the candidate changes languages.
+  const finalizeRecorder = (
+    recorder: MediaRecorder | null,
+    recordingType: InterviewRecordingType
+  ): Promise<Blob> => {
+    if (!recorder) {
+      return Promise.reject(new Error(`${recordingType} recorder is not available.`));
+    }
+
+    const existingBlob = recordingBlobsRef.current[recordingType];
+
+    if (existingBlob) {
+      return Promise.resolve(existingBlob);
+    }
+
+    const createBlob = () => {
+      const blob = new Blob(recordingChunksRef.current[recordingType], {
+        type: recorder.mimeType || 'video/webm',
+      });
+
+      if (!blob.size) {
+        throw new Error(`${recordingType} recording is empty. Please record again.`);
+      }
+
+      recordingBlobsRef.current[recordingType] = blob;
+      return blob;
+    };
+
+    if (recorder.state === 'inactive') {
+      try {
+        return Promise.resolve(createBlob());
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    }
+
+    return new Promise((resolve, reject) => {
+      recorder.onstop = () => {
+        try {
+          resolve(createBlob());
+        } catch (error) {
+          reject(error);
+        }
+      };
+
+      recorder.onerror = () => {
+        reject(new Error(`${recordingType} recording could not be finalized.`));
+      };
+
+      try {
+        recorder.stop();
+      } catch (error) {
+        reject(error);
+      }
+    });
+  };
+
+  const startInterviewRecording = async () => {
+    if (!sessionId || isStartingRecording || isRecording) return;
+
+    if (!cameraStream?.active || !screenStream?.active) {
+      setRecordingError('Both camera and screen sharing must be active before recording.');
+      return;
+    }
+
+    if (
+      typeof MediaRecorder === 'undefined' ||
+      !cameraStream.getVideoTracks().length ||
+      !screenStream.getVideoTracks().length
+    ) {
+      setRecordingError('Your browser does not support the required video recording.');
+      return;
+    }
+
+    setIsStartingRecording(true);
+    setRecordingError('');
+
+    let webcamRecorder: MediaRecorder | null = null;
+    let screenRecorder: MediaRecorder | null = null;
+
+    try {
+      // Obtain explicit consent before starting either recording.
+      await acceptRecordingConsent(sessionId);
+
+      const mimeType = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(
+        (type) => MediaRecorder.isTypeSupported(type)
+      );
+
+      const createRecorder = (
+        stream: MediaStream,
+        recordingType: InterviewRecordingType
+      ): MediaRecorder => {
+        const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+
+        recordingChunksRef.current[recordingType] = [];
+
+        recorder.ondataavailable = (event: BlobEvent) => {
+          if (event.data.size > 0) {
+            recordingChunksRef.current[recordingType].push(event.data);
+          }
+        };
+
+        recorder.onerror = () => {
+          setRecordingError(
+            `${recordingType === 'WEBCAM' ? 'Camera' : 'Screen'} recording failed.`
+          );
+        };
+
+        return recorder;
+      };
+
+      webcamRecorder = createRecorder(cameraStream, 'WEBCAM');
+      screenRecorder = createRecorder(screenStream, 'SCREEN');
+
+      // Start both recorders.
+      webcamRecorder.start(1000);
+      screenRecorder.start(1000);
+
+      webcamRecorderRef.current = webcamRecorder;
+      screenRecorderRef.current = screenRecorder;
+
+      setHasRecordingConsent(true);
+      setIsRecording(true);
+    } catch (error) {
+      if (webcamRecorder?.state === 'recording') {
+        webcamRecorder.stop();
+      }
+
+      if (screenRecorder?.state === 'recording') {
+        screenRecorder.stop();
+      }
+
+      webcamRecorderRef.current = null;
+      screenRecorderRef.current = null;
+
+      setRecordingError(
+        error instanceof Error ? error.message : 'Unable to start interview recording.'
+      );
+    } finally {
+      setIsStartingRecording(false);
+    }
+  };
+
   const handleLanguageChange = (newLanguage: string) => {
     if (newLanguage === language) return;
 
@@ -127,7 +301,6 @@ const InterviewRoom = () => {
     setCode('');
   };
 
-  // Load the existing interview session or start a new one.
   useEffect(() => {
     let isActive = true;
 
@@ -218,7 +391,6 @@ const InterviewRoom = () => {
   const currentQuestion = questions[currentIndex];
   const isCodingQuestion = currentQuestion?.type === 'CODING';
 
-  // Send speech transcription directly to the correct editable answer.
   const currentQuestionId = currentQuestion?.id;
 
   const handleTranscriptChange = useCallback(
@@ -253,7 +425,6 @@ const InterviewRoom = () => {
     onTranscriptChange: handleTranscriptChange,
   });
 
-  // Camera preview
   useEffect(() => {
     const video = cameraVideoRef.current;
 
@@ -451,7 +622,6 @@ const InterviewRoom = () => {
     navigate('/worker/applications');
   };
 
-  // Submit the completed interview to the backend.
   const handleSubmit = async () => {
     if (!sessionId || isSubmitting) {
       setSubmitError('Interview session is not available. Please try again.');
@@ -463,10 +633,56 @@ const InterviewRoom = () => {
       return;
     }
 
+    if (!hasRecordingConsent || !webcamRecorderRef.current || !screenRecorderRef.current) {
+      setSubmitError(
+        'Please provide recording consent and start both webcam and screen recordings before submitting.'
+      );
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       setSubmitError('');
 
+      // Finalize both recorders. The resulting blobs are cached in refs,
+      // so a failed upload can be retried without losing the recordings.
+      const [webcamBlob, screenBlob] = await Promise.all([
+        finalizeRecorder(webcamRecorderRef.current, 'WEBCAM'),
+        finalizeRecorder(screenRecorderRef.current, 'SCREEN'),
+      ]);
+
+      setIsRecording(false);
+
+      const recordings: Array<{
+        type: InterviewRecordingType;
+        blob: Blob;
+      }> = [
+        { type: 'WEBCAM', blob: webcamBlob },
+        { type: 'SCREEN', blob: screenBlob },
+      ];
+
+      // Upload each recording and persist its verified metadata before
+      // submitting the interview itself.
+      for (const recording of recordings) {
+        const { type, blob } = recording;
+
+        if (completedRecordingTypesRef.current[type]) {
+          continue;
+        }
+
+        let publicId = uploadedRecordingIdsRef.current[type];
+
+        if (!publicId) {
+          const signature = await getRecordingUploadSignature(sessionId, type);
+          publicId = await uploadInterviewRecording(blob, signature);
+          uploadedRecordingIdsRef.current[type] = publicId;
+        }
+
+        await completeInterviewRecording(sessionId, type, publicId);
+        completedRecordingTypesRef.current[type] = true;
+      }
+
+      // The interview is submitted only after both recordings are stored.
       await submitInterview(sessionId);
 
       setShowSubmitModal(false);
@@ -474,12 +690,12 @@ const InterviewRoom = () => {
       stopMedia();
       setShowSuccessModal(true);
     } catch (error) {
-      console.error('Failed to submit interview:', error);
+      console.error('Failed to upload interview recordings or submit interview:', error);
 
       setSubmitError(
         error instanceof Error
           ? error.message
-          : 'Unable to submit your interview. Please try again.'
+          : 'Unable to upload your recordings or submit your interview. Please try again.'
       );
     } finally {
       setIsSubmitting(false);
@@ -907,6 +1123,47 @@ const InterviewRoom = () => {
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="font-semibold text-slate-900">Interview monitoring</h3>
 
+                <div className="mt-3 space-y-3">
+                  <div
+                    className={`rounded-lg p-3 text-sm ${
+                      isRecording
+                        ? 'border border-red-200 bg-red-50 text-red-700'
+                        : 'border border-slate-200 bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    {isRecording
+                      ? 'Recording is active. Your webcam and shared screen are being recorded.'
+                      : 'Your webcam and shared screen will be recorded after you give consent.'}
+                  </div>
+
+                  {recordingError && (
+                    <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                      <AlertCircle size={17} className="mt-0.5 shrink-0" />
+                      <span>{recordingError}</span>
+                    </div>
+                  )}
+
+                  {!hasRecordingConsent && (
+                    <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
+                      <p className="text-sm leading-6 text-blue-900">
+                        I consent to recording my webcam and shared screen for this AI interview.
+                        Microphone audio is not included in these recordings.
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() => void startInterviewRecording()}
+                        disabled={isStartingRecording}
+                        className="mt-3 w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {isStartingRecording
+                          ? 'Starting recording...'
+                          : 'I agree and start recording'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <div className="mt-4 space-y-4">
                   <div>
                     <div className="mb-2 flex items-center justify-between">
@@ -1059,9 +1316,10 @@ const InterviewRoom = () => {
                 </div>
 
                 <p className="mt-2 text-xs leading-5 text-blue-800">
-                  Keep your screen sharing active and remain on the interview page. Relevant session
-                  events may be logged. Continuous video and audio recording are not part of this
-                  interview.
+                  Keep your screen sharing active and remain on the interview page. With your
+                  consent, your webcam and shared screen are recorded throughout the interview.
+                  Microphone audio is not included in these recordings. Relevant session events may
+                  also be logged.
                 </p>
 
                 <p className="mt-2 text-xs leading-5 text-blue-800">
@@ -1156,10 +1414,15 @@ const InterviewRoom = () => {
               <button
                 type="button"
                 onClick={() => void handleSubmit()}
-                disabled={isSubmitting || answeredCount !== questions.length}
+                disabled={
+                  isSubmitting ||
+                  answeredCount !== questions.length ||
+                  !hasRecordingConsent ||
+                  !isRecording
+                }
                 className="flex-1 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isSubmitting ? 'Submitting...' : 'Confirm submit'}
+                {isSubmitting ? 'Uploading recordings and submitting...' : 'Confirm submit'}
               </button>
             </div>
           </div>

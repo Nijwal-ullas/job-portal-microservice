@@ -6,6 +6,8 @@ import type {
   InterviewSessionStatus,
   InterviewEvaluation,
   InterviewQuestionEvaluation,
+  InterviewRecordingConsent,
+  InterviewRecording,
 } from '../../domain/entities/InterviewSession.js';
 
 export interface InterviewSessionDocument extends Document {
@@ -22,6 +24,8 @@ export interface InterviewSessionDocument extends Document {
   evaluatedAt?: Date;
   totalScore?: number;
   evaluation?: InterviewEvaluation;
+  recordingConsent?: InterviewRecordingConsent;
+  recordings: InterviewRecording[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -153,6 +157,62 @@ const interviewEvaluationSchema = new Schema<InterviewEvaluation>(
   { _id: false }
 );
 
+const interviewRecordingConsentSchema = new Schema<InterviewRecordingConsent>(
+  {
+    acceptedAt: {
+      type: Date,
+      required: true,
+    },
+    policyVersion: {
+      type: String,
+      required: true,
+    },
+  },
+  { _id: false }
+);
+
+const interviewRecordingSchema = new Schema<InterviewRecording>(
+  {
+    type: {
+      type: String,
+      enum: ['WEBCAM', 'SCREEN'],
+      required: true,
+    },
+    status: {
+      type: String,
+      enum: ['PENDING', 'UPLOADED', 'FAILED'],
+      required: true,
+      default: 'PENDING',
+    },
+    assetId: String,
+    publicId: String,
+    resourceType: {
+      type: String,
+      enum: ['video'],
+      required: true,
+      default: 'video',
+    },
+    deliveryType: {
+      type: String,
+      enum: ['authenticated'],
+      required: true,
+      default: 'authenticated',
+    },
+    duration: {
+      type: Number,
+      min: 0,
+    },
+    bytes: {
+      type: Number,
+      min: 0,
+    },
+    format: String,
+    uploadedAt: Date,
+    failureReason: String,
+  },
+  { _id: false }
+);
+
 const interviewSessionSchema = new Schema<InterviewSessionDocument>(
   {
     applicationId: {
@@ -206,6 +266,14 @@ const interviewSessionSchema = new Schema<InterviewSessionDocument>(
     evaluation: {
       type: interviewEvaluationSchema,
       required: false,
+    },
+    recordingConsent: {
+      type: interviewRecordingConsentSchema,
+      required: false,
+    },
+    recordings: {
+      type: [interviewRecordingSchema],
+      default: [],
     },
   },
   {

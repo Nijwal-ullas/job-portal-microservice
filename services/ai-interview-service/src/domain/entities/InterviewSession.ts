@@ -53,6 +53,8 @@ export interface InterviewSessionProps {
   evaluatedAt?: Date;
   totalScore?: number;
   evaluation?: InterviewEvaluation;
+  recordingConsent?: InterviewRecordingConsent;
+  recordings?: InterviewRecording[];
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -142,6 +144,63 @@ export class InterviewSession {
 
   get updatedAt(): Date | undefined {
     return this.props.updatedAt;
+  }
+
+  get recordingConsent(): InterviewRecordingConsent | undefined {
+    return this.props.recordingConsent;
+  }
+
+  get recordings(): InterviewRecording[] {
+    return this.props.recordings ?? [];
+  }
+
+  acceptRecordingConsent(policyVersion: string): void {
+    if (this.props.status === 'SUBMITTED' || this.props.status === 'EVALUATED') {
+      throw new Error('Recording consent cannot be provided after interview submission');
+    }
+
+    if (!policyVersion.trim()) {
+      throw new Error('Recording policy version is required');
+    }
+
+    if (this.props.recordingConsent) {
+      if (this.props.recordingConsent.policyVersion === policyVersion) {
+        return;
+      }
+
+      throw new Error('Recording consent already exists with a different policy version');
+    }
+
+    this.props.recordingConsent = {
+      acceptedAt: new Date(),
+      policyVersion,
+    };
+  }
+
+  saveRecording(recording: InterviewRecording): void {
+    if (!this.props.recordingConsent) {
+      throw new Error('Recording consent is required before saving recordings');
+    }
+
+    if (!['WEBCAM', 'SCREEN'].includes(recording.type)) {
+      throw new Error('Invalid recording type');
+    }
+
+    if (recording.status === 'UPLOADED' && (!recording.publicId || !recording.assetId)) {
+      throw new Error('Uploaded recording must have valid storage identifiers');
+    }
+
+    const recordings = this.props.recordings ?? [];
+
+    const existingIndex = recordings.findIndex((item) => item.type === recording.type);
+
+    if (existingIndex >= 0) {
+      recordings[existingIndex] = recording;
+    } else {
+      recordings.push(recording);
+    }
+
+    this.props.recordings = recordings;
   }
 
   saveAnswer(questionNumber: number, answer: string): void {
@@ -279,4 +338,27 @@ export class InterviewSession {
     this.props.evaluatedAt = new Date();
     this.props.status = 'EVALUATED';
   }
+}
+
+export interface InterviewRecordingConsent {
+  acceptedAt: Date;
+  policyVersion: string;
+}
+
+export type InterviewRecordingType = 'WEBCAM' | 'SCREEN';
+
+export type InterviewRecordingStatus = 'PENDING' | 'UPLOADED' | 'FAILED';
+
+export interface InterviewRecording {
+  type: InterviewRecordingType;
+  status: InterviewRecordingStatus;
+  assetId?: string;
+  publicId?: string;
+  resourceType: 'video';
+  deliveryType: 'authenticated';
+  duration?: number;
+  bytes?: number;
+  format?: string;
+  uploadedAt?: Date;
+  failureReason?: string;
 }
