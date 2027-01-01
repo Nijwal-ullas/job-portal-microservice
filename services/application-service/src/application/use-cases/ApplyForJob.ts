@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { NotificationPublisher } from '../interfaces/NotificationPublisher.js';
+import type { ProfileServiceClient } from '../interfaces/ProfileServiceClient.js';
 import { Application } from '../../domain/entities/Application.js';
 import type { ApplicationRepository } from '../../domain/repositories/ApplicationRepository.js';
 
@@ -19,8 +20,7 @@ export interface JobServiceClient {
 interface ApplyForJobInput {
   jobId: string;
   workerId: string;
-  resumeUrl: string;
-  atsResumeId?: string;
+  accessToken: string;
   coverLetter?: string;
 }
 
@@ -28,11 +28,24 @@ export class ApplyForJob {
   constructor(
     private readonly applicationRepository: ApplicationRepository,
     private readonly jobServiceClient: JobServiceClient,
-    private readonly notificationPublisher: NotificationPublisher
+    private readonly notificationPublisher: NotificationPublisher,
+    private readonly profileServiceClient: ProfileServiceClient
   ) {}
 
   async execute(input: ApplyForJobInput): Promise<Application> {
-    if (!input.resumeUrl?.trim()) {
+    if (!input.accessToken?.trim()) {
+      throw new Error('Authentication token is required');
+    }
+
+    const profile = await this.profileServiceClient.getMyWorkerProfile(input.accessToken);
+
+    if (profile.userId !== input.workerId) {
+      throw new Error('Worker profile does not match authenticated user');
+    }
+
+    const resumeUrl = profile.resumeUrl?.trim();
+
+    if (!resumeUrl) {
       throw new Error('Please upload your resume before applying');
     }
 
@@ -68,8 +81,7 @@ export class ApplyForJob {
       jobId: input.jobId,
       workerId: input.workerId,
       recruiterId: job.recruiterId,
-      resumeUrl: input.resumeUrl.trim(),
-      atsResumeId: input.atsResumeId?.trim() || undefined,
+      resumeUrl,
       coverLetter: input.coverLetter,
       status: 'PENDING',
     });

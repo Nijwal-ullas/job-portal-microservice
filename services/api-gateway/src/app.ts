@@ -39,7 +39,14 @@ export const createGatewayApp = (
   app.get('/api/worker-profiles/me', authenticate, authorize('WORKER'));
   app.patch('/api/worker-profiles/me', authenticate, authorize('WORKER'));
   app.post('/api/worker-profiles/me/resume', authenticate, authorize('WORKER'));
-  app.get('/api/worker-profiles/:userId', authenticate, authorize('RECRUITER'));
+  app.get('/api/worker-profiles/:userId', authenticate, (req, res, next) => {
+    if (req.params.userId === 'me') {
+      next();
+      return;
+    }
+
+    authorize('RECRUITER')(req, res, next);
+  });
 
   app.post('/api/recruiter-profiles', authenticate, authorize('RECRUITER'));
   app.get('/api/recruiter-profiles/me', authenticate, authorize('RECRUITER'));

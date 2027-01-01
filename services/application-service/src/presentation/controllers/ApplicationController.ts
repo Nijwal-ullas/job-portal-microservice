@@ -24,12 +24,20 @@ export class ApplicationController {
   apply = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const workerId = res.locals.user.userId;
+      const authorization = req.headers.authorization;
+
+      if (!authorization) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication token is required',
+        });
+        return;
+      }
 
       const application = await this.applyForJob.execute({
         jobId: req.body.jobId,
         workerId,
-        resumeUrl: req.body.resumeUrl,
-        atsResumeId: typeof req.body.atsResumeId === 'string' ? req.body.atsResumeId : undefined,
+        accessToken: authorization,
         coverLetter: req.body.coverLetter,
       });
 

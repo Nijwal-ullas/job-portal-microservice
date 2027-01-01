@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
 
-import type { ResumeRepository } from '../../domain/repositories/ResumeRepository.js';
 import type { JobMatchRepository } from '../../domain/repositories/JobMatchRepository.js';
 import { JobMatch } from '../../domain/entities/JobMatch.js';
 
 import type { JobMatcher } from '../interfaces/JobMatcher.js';
 import type { JobServiceClient } from '../interfaces/JobServiceClient.js';
 import type { ApplicationServiceClient } from '../interfaces/ApplicationServiceClient.js';
+import type { ProfileServiceClient } from '../interfaces/ProfileServiceClient.js';
+import type { ResumeDocumentReader } from '../interfaces/ResumeDocumentReader.js';
+import type { ResumeTextExtractor } from '../interfaces/ResumeTextExtractor.js';
 
 export interface RecruiterJobMatchResult {
   matchPercentage: number;
@@ -23,11 +25,13 @@ export interface RecruiterJobMatchResult {
 
 export class CalculateRecruiterJobMatch {
   constructor(
-    private readonly resumeRepository: ResumeRepository,
     private readonly jobServiceClient: JobServiceClient,
     private readonly jobMatcher: JobMatcher,
     private readonly jobMatchRepository: JobMatchRepository,
-    private readonly applicationServiceClient: ApplicationServiceClient
+    private readonly applicationServiceClient: ApplicationServiceClient,
+    private readonly profileServiceClient: ProfileServiceClient,
+    private readonly resumeDocumentReader: ResumeDocumentReader,
+    private readonly resumeParser: ResumeTextExtractor
   ) {}
 
   async execute(
@@ -52,18 +56,24 @@ export class CalculateRecruiterJobMatch {
       throw new Error('You are not authorized to view this application');
     }
 
-    if (!application.atsResumeId) {
-      throw new Error('Applicant has not uploaded an ATS resume');
-    }
-
-    const resume = await this.resumeRepository.findById(
-      application.atsResumeId,
-      application.workerId
+    const profile = await this.profileServiceClient.getWorkerProfile(
+      application.workerId,
+      accessToken
     );
 
-    if (!resume || !resume.id) {
-      throw new Error('Applicant resume could not be found');
+    if (profile.userId !== application.workerId) {
+      throw new Error('Applicant profile does not match application worker');
     }
+
+    if (!profile.resumeUrl) {
+      throw new Error('Applicant has not uploaded a resume to their worker profile');
+    }
+
+    const document = await this.resumeDocumentReader.download(profile.resumeUrl);
+
+    const extractedText = await this.resumeParser.extractText(document.buffer, document.mimeType);
+
+    const resumeId = `profile:${createHash('sha256').update(document.buffer).digest('hex')}`;
 
     const job = await this.jobServiceClient.getJobById(application.jobId);
 
@@ -84,13 +94,13 @@ export class CalculateRecruiterJobMatch {
     const existingMatch = await this.jobMatchRepository.find(
       application.workerId,
       application.jobId,
-      resume.id,
+      resumeId,
       jobFingerprint
     );
 
     const analysis =
       existingMatch?.analysis ??
-      (await this.jobMatcher.match(resume.extractedText, {
+      (await this.jobMatcher.match(extractedText, {
         title: job.title,
         description: job.description,
         skills: job.skills,
@@ -105,7 +115,7 @@ export class CalculateRecruiterJobMatch {
         new JobMatch({
           workerId: application.workerId,
           jobId: application.jobId,
-          resumeId: resume.id,
+          resumeId,
           analysis,
           jobFingerprint,
         })

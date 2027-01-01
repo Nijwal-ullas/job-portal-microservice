@@ -5,6 +5,7 @@ import { connectDatabase } from './infrastructure/database/connection.js';
 import { MongoApplicationRepository } from './infrastructure/repositories/MongoApplicationRepository.js';
 import { HttpJobServiceClient } from './infrastructure/clients/HttpJobServiceClient.js';
 import { RabbitMQNotificationPublisher } from './infrastructure/clients/RabbitMQNotificationPublisher.js';
+import { HttpProfileServiceClient } from './infrastructure/clients/HttpProfileServiceClient.js';
 
 import { ApplyForJob } from './application/use-cases/ApplyForJob.js';
 import { GetWorkerApplications } from './application/use-cases/GetWorkerApplications.js';
@@ -38,8 +39,14 @@ app.use(express.json());
 const applicationRepository = new MongoApplicationRepository();
 const jobServiceClient = new HttpJobServiceClient();
 const notificationPublisher = new RabbitMQNotificationPublisher();
+const profileServiceClient = new HttpProfileServiceClient();
 
-const applyForJob = new ApplyForJob(applicationRepository, jobServiceClient, notificationPublisher);
+const applyForJob = new ApplyForJob(
+  applicationRepository,
+  jobServiceClient,
+  notificationPublisher,
+  profileServiceClient
+);
 
 const getWorkerApplications = new GetWorkerApplications(applicationRepository);
 const getRecruiterApplications = new GetRecruiterApplications(applicationRepository);

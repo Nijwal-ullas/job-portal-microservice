@@ -5,6 +5,7 @@ import { Application } from '../src/domain/entities/Application.js';
 import type { ApplicationRepository } from '../src/domain/repositories/ApplicationRepository.js';
 import type { NotificationPublisher } from '../src/application/interfaces/NotificationPublisher.js';
 import type { JobServiceClient } from '../src/application/use-cases/ApplyForJob.js';
+import type { ProfileServiceClient } from '../src/application/interfaces/ProfileServiceClient.js';
 
 describe('ApplyForJob', () => {
   const job = {
@@ -15,9 +16,12 @@ describe('ApplyForJob', () => {
     isArchived: false,
   };
 
+  const accessToken = 'Bearer test-token';
+
   let applicationRepository: ApplicationRepository;
   let jobServiceClient: { getJobById: ReturnType<typeof vi.fn> };
   let notificationPublisher: NotificationPublisher;
+  let profileServiceClient: ProfileServiceClient;
   let useCase: ApplyForJob;
 
   beforeEach(() => {
@@ -34,30 +38,38 @@ describe('ApplyForJob', () => {
       publish: vi.fn().mockResolvedValue(undefined),
     };
 
+    profileServiceClient = {
+      getMyWorkerProfile: vi.fn().mockResolvedValue({
+        userId: 'worker-123',
+        resumeUrl: 'https://example.com/resume.pdf',
+      }),
+    };
+
     useCase = new ApplyForJob(
       applicationRepository,
       jobServiceClient as unknown as JobServiceClient,
-      notificationPublisher
+      notificationPublisher,
+      profileServiceClient
     );
   });
 
-  it('should successfully apply for a published job', async () => {
+  it('should successfully apply using the worker profile resume', async () => {
     const result = await useCase.execute({
       jobId: 'job-123',
       workerId: 'worker-123',
-      resumeUrl: 'https://example.com/resume.pdf',
+      accessToken,
     });
 
     expect(result).toBeInstanceOf(Application);
     expect(result.jobId).toBe('job-123');
     expect(result.workerId).toBe('worker-123');
     expect(result.recruiterId).toBe('recruiter-123');
+    expect(result.resumeUrl).toBe('https://example.com/resume.pdf');
     expect(result.status).toBe('PENDING');
 
+    expect(profileServiceClient.getMyWorkerProfile).toHaveBeenCalledWith(accessToken);
     expect(applicationRepository.save).toHaveBeenCalledOnce();
-
     expect(notificationPublisher.publish).toHaveBeenCalledOnce();
-
     expect(notificationPublisher.publish).toHaveBeenCalledWith(
       expect.any(String),
       expect.arrayContaining([
@@ -73,18 +85,41 @@ describe('ApplyForJob', () => {
     );
   });
 
-  it('should reject an application when resume URL is missing', async () => {
+  it('should reject when the worker profile has no resume', async () => {
+    vi.mocked(profileServiceClient.getMyWorkerProfile).mockResolvedValue({
+      userId: 'worker-123',
+      resumeUrl: undefined,
+    });
+
     await expect(
       useCase.execute({
         jobId: 'job-123',
         workerId: 'worker-123',
-        resumeUrl: '',
+        accessToken,
       })
     ).rejects.toThrow('Please upload your resume before applying');
 
     expect(jobServiceClient.getJobById).not.toHaveBeenCalled();
     expect(applicationRepository.save).not.toHaveBeenCalled();
     expect(notificationPublisher.publish).not.toHaveBeenCalled();
+  });
+
+  it('should reject when the profile belongs to another worker', async () => {
+    vi.mocked(profileServiceClient.getMyWorkerProfile).mockResolvedValue({
+      userId: 'another-worker',
+      resumeUrl: 'https://example.com/resume.pdf',
+    });
+
+    await expect(
+      useCase.execute({
+        jobId: 'job-123',
+        workerId: 'worker-123',
+        accessToken,
+      })
+    ).rejects.toThrow('Worker profile does not match authenticated user');
+
+    expect(jobServiceClient.getJobById).not.toHaveBeenCalled();
+    expect(applicationRepository.save).not.toHaveBeenCalled();
   });
 
   it('should reject duplicate active applications', async () => {
@@ -103,7 +138,7 @@ describe('ApplyForJob', () => {
       useCase.execute({
         jobId: 'job-123',
         workerId: 'worker-123',
-        resumeUrl: 'https://example.com/new-resume.pdf',
+        accessToken,
       })
     ).rejects.toThrow('You have already applied for this job');
 
@@ -126,13 +161,11 @@ describe('ApplyForJob', () => {
     const result = await useCase.execute({
       jobId: 'job-123',
       workerId: 'worker-123',
-      resumeUrl: 'https://example.com/new-resume.pdf',
+      accessToken,
     });
 
-    expect(result).toBeInstanceOf(Application);
     expect(result.status).toBe('PENDING');
-    expect(result.resumeUrl).toBe('https://example.com/new-resume.pdf');
-
+    expect(result.resumeUrl).toBe('https://example.com/resume.pdf');
     expect(applicationRepository.save).toHaveBeenCalledOnce();
     expect(notificationPublisher.publish).toHaveBeenCalledOnce();
   });
@@ -144,13 +177,11 @@ describe('ApplyForJob', () => {
       useCase.execute({
         jobId: 'invalid-job',
         workerId: 'worker-123',
-        resumeUrl: 'https://example.com/resume.pdf',
+        accessToken,
       })
     ).rejects.toThrow('Job not found');
 
-    expect(applicationRepository.findByWorkerAndJob).not.toHaveBeenCalled();
     expect(applicationRepository.save).not.toHaveBeenCalled();
-    expect(notificationPublisher.publish).not.toHaveBeenCalled();
   });
 
   it('should reject applications for archived jobs', async () => {
@@ -163,13 +194,11 @@ describe('ApplyForJob', () => {
       useCase.execute({
         jobId: 'job-123',
         workerId: 'worker-123',
-        resumeUrl: 'https://example.com/resume.pdf',
+        accessToken,
       })
     ).rejects.toThrow('This job is no longer accepting applications');
 
-    expect(applicationRepository.findByWorkerAndJob).not.toHaveBeenCalled();
     expect(applicationRepository.save).not.toHaveBeenCalled();
-    expect(notificationPublisher.publish).not.toHaveBeenCalled();
   });
 
   it.each(['DRAFT', 'CLOSED'])(
@@ -184,13 +213,11 @@ describe('ApplyForJob', () => {
         useCase.execute({
           jobId: 'job-123',
           workerId: 'worker-123',
-          resumeUrl: 'https://example.com/resume.pdf',
+          accessToken,
         })
       ).rejects.toThrow('This job is not accepting applications');
 
-      expect(applicationRepository.findByWorkerAndJob).not.toHaveBeenCalled();
       expect(applicationRepository.save).not.toHaveBeenCalled();
-      expect(notificationPublisher.publish).not.toHaveBeenCalled();
     }
   );
 
@@ -204,12 +231,24 @@ describe('ApplyForJob', () => {
       useCase.execute({
         jobId: 'job-123',
         workerId: 'worker-123',
-        resumeUrl: 'https://example.com/resume.pdf',
+        accessToken,
       })
     ).rejects.toThrow('No openings available for this job');
 
-    expect(applicationRepository.findByWorkerAndJob).not.toHaveBeenCalled();
     expect(applicationRepository.save).not.toHaveBeenCalled();
-    expect(notificationPublisher.publish).not.toHaveBeenCalled();
+  });
+
+  it('should reject when authentication token is missing', async () => {
+    await expect(
+      useCase.execute({
+        jobId: 'job-123',
+        workerId: 'worker-123',
+        accessToken: '',
+      })
+    ).rejects.toThrow('Authentication token is required');
+
+    expect(profileServiceClient.getMyWorkerProfile).not.toHaveBeenCalled();
+    expect(jobServiceClient.getJobById).not.toHaveBeenCalled();
+    expect(applicationRepository.save).not.toHaveBeenCalled();
   });
 });

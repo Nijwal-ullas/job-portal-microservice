@@ -10,8 +10,11 @@ export class HttpProfileServiceClient implements ProfileServiceClient {
     this.baseUrl = process.env.PROFILE_SERVICE_URL || 'http://localhost:4020';
   }
 
-  async getMyWorkerProfile(accessToken: string): Promise<WorkerProfileDetails> {
-    const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}/worker-profiles/me`, {
+  private async fetchWorkerProfile(
+    endpoint: string,
+    accessToken: string
+  ): Promise<WorkerProfileDetails> {
+    const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}${endpoint}`, {
       headers: {
         Authorization: accessToken.startsWith('Bearer ') ? accessToken : `Bearer ${accessToken}`,
       },
@@ -54,7 +57,18 @@ export class HttpProfileServiceClient implements ProfileServiceClient {
     return {
       userId: profile.userId,
       resumeUrl: typeof profile.resumeUrl === 'string' ? profile.resumeUrl : undefined,
-      atsResumeId: typeof profile.atsResumeId === 'string' ? profile.atsResumeId : undefined,
     };
+  }
+
+  async getMyWorkerProfile(accessToken: string): Promise<WorkerProfileDetails> {
+    return this.fetchWorkerProfile('/worker-profiles/me', accessToken);
+  }
+
+  async getWorkerProfile(workerId: string, accessToken: string): Promise<WorkerProfileDetails> {
+    if (!workerId.trim()) {
+      throw new Error('Worker ID is required');
+    }
+
+    return this.fetchWorkerProfile(`/worker-profiles/${encodeURIComponent(workerId)}`, accessToken);
   }
 }

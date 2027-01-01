@@ -7,6 +7,7 @@ import type { ConversationRepository } from '../src/domain/repositories/Conversa
 import type { HttpAuthServiceClient } from '../src/infrastructure/clients/HttpAuthServiceClient.js';
 import type { HttpProfileServiceClient } from '../src/infrastructure/clients/HttpProfileServiceClient.js';
 import type { HttpJobServiceClient } from '../src/infrastructure/clients/HttpJobServiceClient.js';
+import type { MessageRepository } from '../src/domain/repositories/MessageRepository.js';
 
 describe('GetUserConversations', () => {
   let useCase: GetUserConversations;
@@ -50,8 +51,14 @@ describe('GetUserConversations', () => {
     getJobById: vi.fn(),
   };
 
+  const messageRepository = {
+    countUnreadByConversation: vi.fn(),
+  };
+
   beforeEach(() => {
     vi.resetAllMocks();
+
+    messageRepository.countUnreadByConversation.mockResolvedValue(0);
 
     jobServiceClient.getJobById.mockResolvedValue({
       jobId: 'job-1',
@@ -62,7 +69,8 @@ describe('GetUserConversations', () => {
       conversationRepository as unknown as ConversationRepository,
       authServiceClient as unknown as HttpAuthServiceClient,
       profileServiceClient as unknown as HttpProfileServiceClient,
-      jobServiceClient as unknown as HttpJobServiceClient
+      jobServiceClient as unknown as HttpJobServiceClient,
+      messageRepository as unknown as MessageRepository
     );
   });
 
@@ -85,6 +93,13 @@ describe('GetUserConversations', () => {
     expect(result[0].participantCompany).toBe('ABC Technologies');
     expect(result[0].jobTitle).toBe('Full Stack Developer');
     expect(result[0].applicationId).toBe('application-1');
+
+    expect(result[0].unreadCount).toBe(0);
+
+    expect(messageRepository.countUnreadByConversation).toHaveBeenCalledWith(
+      'conversation-1',
+      'worker-1'
+    );
 
     expect(profileServiceClient.getRecruiterByUserId).toHaveBeenCalledWith('recruiter-1');
     expect(jobServiceClient.getJobById).toHaveBeenCalledWith('job-1');
@@ -111,6 +126,13 @@ describe('GetUserConversations', () => {
     expect(result[0].participantCompany).toBeUndefined();
     expect(result[0].jobTitle).toBe('Full Stack Developer');
     expect(result[0].applicationId).toBe('application-1');
+
+    expect(result[0].unreadCount).toBe(0);
+
+    expect(messageRepository.countUnreadByConversation).toHaveBeenCalledWith(
+      'conversation-1',
+      'recruiter-1'
+    );
 
     expect(authServiceClient.getUserById).toHaveBeenCalledWith('worker-1');
     expect(jobServiceClient.getJobById).toHaveBeenCalledWith('job-1');
@@ -286,5 +308,47 @@ describe('GetUserConversations', () => {
         role: 'WORKER',
       })
     ).rejects.toThrow('Job Service unavailable');
+  });
+
+  it('should return the correct unread count for each conversation', async () => {
+    conversationRepository.findByParticipantId.mockResolvedValue([
+      createConversation1(),
+      createConversation2(),
+    ]);
+
+    messageRepository.countUnreadByConversation.mockResolvedValueOnce(3).mockResolvedValueOnce(5);
+
+    profileServiceClient.getRecruiterByUserId
+      .mockResolvedValueOnce({
+        userId: 'recruiter-1',
+        recruiterName: 'John',
+        companyName: 'Company One',
+      })
+      .mockResolvedValueOnce({
+        userId: 'recruiter-2',
+        recruiterName: 'Mary',
+        companyName: 'Company Two',
+      });
+
+    jobServiceClient.getJobById
+      .mockResolvedValueOnce({
+        jobId: 'job-1',
+        jobTitle: 'Frontend Developer',
+      })
+      .mockResolvedValueOnce({
+        jobId: 'job-2',
+        jobTitle: 'Backend Developer',
+      });
+
+    const result = await useCase.execute({
+      userId: 'worker-1',
+      role: 'WORKER',
+    });
+
+    expect(result).toHaveLength(2);
+    expect(result[0].unreadCount).toBe(3);
+    expect(result[1].unreadCount).toBe(5);
+
+    expect(messageRepository.countUnreadByConversation).toHaveBeenCalledTimes(2);
   });
 });

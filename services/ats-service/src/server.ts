@@ -54,11 +54,13 @@ const profileServiceClient = new HttpProfileServiceClient();
 const applicationServiceClient = new HttpApplicationServiceClient();
 
 const calculateRecruiterJobMatch = new CalculateRecruiterJobMatch(
-  resumeRepository,
   jobServiceClient,
   jobMatcher,
   jobMatchRepository,
-  applicationServiceClient
+  applicationServiceClient,
+  profileServiceClient,
+  resumeDocumentReader,
+  resumeParser
 );
 
 const calculateJobMatch = new CalculateJobMatch(

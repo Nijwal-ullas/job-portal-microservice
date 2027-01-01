@@ -1,17 +1,16 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CalculateRecruiterJobMatch } from '../../../src/application/use-cases/CalculateRecruiterJobMatch.js';
-
-import { Resume } from '../../../src/domain/entities/Resume.js';
 import { JobMatch } from '../../../src/domain/entities/JobMatch.js';
 
-import type { ResumeRepository } from '../../../src/domain/repositories/ResumeRepository.js';
 import type { JobMatchRepository } from '../../../src/domain/repositories/JobMatchRepository.js';
-
 import type { JobMatcher } from '../../../src/application/interfaces/JobMatcher.js';
 import type { JobServiceClient } from '../../../src/application/interfaces/JobServiceClient.js';
 import type { ApplicationServiceClient } from '../../../src/application/interfaces/ApplicationServiceClient.js';
-
+import type { ProfileServiceClient } from '../../../src/application/interfaces/ProfileServiceClient.js';
+import type { ResumeDocumentReader } from '../../../src/application/interfaces/ResumeDocumentReader.js';
+import type { ResumeTextExtractor } from '../../../src/application/interfaces/ResumeTextExtractor.js';
 import type { JobMatchAnalysis } from '../../../src/domain/entities/JobMatchAnalysis.js';
 
 describe('CalculateRecruiterJobMatch', () => {
@@ -39,8 +38,7 @@ describe('CalculateRecruiterJobMatch', () => {
     jobId: 'job-1',
     workerId: 'worker-1',
     recruiterId: 'recruiter-1',
-    atsResumeId: 'resume-1',
-    resumeUrl: 'https://example.com/resume.pdf',
+    resumeUrl: 'https://example.com/old-resume.pdf',
   };
 
   const job = {
@@ -55,18 +53,10 @@ describe('CalculateRecruiterJobMatch', () => {
     status: 'PUBLISHED',
   };
 
-  const resume = new Resume({
-    id: 'resume-1',
-    userId: 'worker-1',
-    originalName: 'resume.pdf',
-    mimeType: 'application/pdf',
-    size: 1000,
-    extractedText: 'Candidate has React and Node.js experience.',
-  });
-
-  let resumeRepository: {
-    findById: ReturnType<typeof vi.fn>;
-  };
+  const documentBuffer = Buffer.from('current applicant resume content');
+  const resumeUrl = 'https://example.com/current-resume.pdf';
+  const extractedText = 'Candidate has React and Node.js experience.';
+  const resumeId = `profile:${createHash('sha256').update(documentBuffer).digest('hex')}`;
 
   let jobServiceClient: {
     getJobById: ReturnType<typeof vi.fn>;
@@ -85,11 +75,19 @@ describe('CalculateRecruiterJobMatch', () => {
     getApplicationById: ReturnType<typeof vi.fn>;
   };
 
-  beforeEach(() => {
-    resumeRepository = {
-      findById: vi.fn().mockResolvedValue(resume),
-    };
+  let profileServiceClient: {
+    getWorkerProfile: ReturnType<typeof vi.fn>;
+  };
 
+  let resumeDocumentReader: {
+    download: ReturnType<typeof vi.fn>;
+  };
+
+  let resumeParser: {
+    extractText: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(() => {
     jobServiceClient = {
       getJobById: vi.fn().mockResolvedValue(job),
     };
@@ -107,12 +105,32 @@ describe('CalculateRecruiterJobMatch', () => {
       getApplicationById: vi.fn().mockResolvedValue(application),
     };
 
+    profileServiceClient = {
+      getWorkerProfile: vi.fn().mockResolvedValue({
+        userId: 'worker-1',
+        resumeUrl,
+      }),
+    };
+
+    resumeDocumentReader = {
+      download: vi.fn().mockResolvedValue({
+        buffer: documentBuffer,
+        mimeType: 'application/pdf',
+      }),
+    };
+
+    resumeParser = {
+      extractText: vi.fn().mockResolvedValue(extractedText),
+    };
+
     useCase = new CalculateRecruiterJobMatch(
-      resumeRepository as unknown as ResumeRepository,
       jobServiceClient as unknown as JobServiceClient,
       jobMatcher as unknown as JobMatcher,
       jobMatchRepository as unknown as JobMatchRepository,
-      applicationServiceClient as unknown as ApplicationServiceClient
+      applicationServiceClient as unknown as ApplicationServiceClient,
+      profileServiceClient as unknown as ProfileServiceClient,
+      resumeDocumentReader as unknown as ResumeDocumentReader,
+      resumeParser as unknown as ResumeTextExtractor
     );
   });
 
@@ -167,56 +185,61 @@ describe('CalculateRecruiterJobMatch', () => {
       useCase.execute('application-1', 'another-recruiter', 'access-token')
     ).rejects.toThrow('You are not authorized to view this application');
 
-    expect(resumeRepository.findById).not.toHaveBeenCalled();
+    expect(profileServiceClient.getWorkerProfile).not.toHaveBeenCalled();
+    expect(resumeDocumentReader.download).not.toHaveBeenCalled();
     expect(jobServiceClient.getJobById).not.toHaveBeenCalled();
   });
 
-  it('should reject an application without an ATS resume ID', async () => {
-    applicationServiceClient.getApplicationById.mockResolvedValue({
-      ...application,
-      atsResumeId: undefined,
+  it('should retrieve the applicant profile using the worker ID and access token', async () => {
+    await useCase.execute('application-1', 'recruiter-1', 'access-token');
+
+    expect(profileServiceClient.getWorkerProfile).toHaveBeenCalledWith('worker-1', 'access-token');
+  });
+
+  it('should reject a profile belonging to a different worker', async () => {
+    profileServiceClient.getWorkerProfile.mockResolvedValue({
+      userId: 'another-worker',
+      resumeUrl,
     });
 
     await expect(useCase.execute('application-1', 'recruiter-1', 'access-token')).rejects.toThrow(
-      'Applicant has not uploaded an ATS resume'
+      'Applicant profile does not match application worker'
     );
+
+    expect(resumeDocumentReader.download).not.toHaveBeenCalled();
   });
 
-  it('should retrieve the resume using the applicant worker ID', async () => {
+  it('should reject when the applicant has no current profile resume', async () => {
+    profileServiceClient.getWorkerProfile.mockResolvedValue({
+      userId: 'worker-1',
+      resumeUrl: undefined,
+    });
+
+    await expect(useCase.execute('application-1', 'recruiter-1', 'access-token')).rejects.toThrow(
+      'Applicant has not uploaded a resume to their worker profile'
+    );
+
+    expect(resumeDocumentReader.download).not.toHaveBeenCalled();
+  });
+
+  it('should download the current profile resume instead of the application resume URL', async () => {
     await useCase.execute('application-1', 'recruiter-1', 'access-token');
 
-    expect(resumeRepository.findById).toHaveBeenCalledWith('resume-1', 'worker-1');
+    expect(resumeDocumentReader.download).toHaveBeenCalledWith(resumeUrl);
+    expect(resumeDocumentReader.download).not.toHaveBeenCalledWith(application.resumeUrl);
   });
 
-  it('should reject when the applicant resume does not exist', async () => {
-    resumeRepository.findById.mockResolvedValue(null);
+  it('should extract text from the downloaded resume', async () => {
+    await useCase.execute('application-1', 'recruiter-1', 'access-token');
 
-    await expect(useCase.execute('application-1', 'recruiter-1', 'access-token')).rejects.toThrow(
-      'Applicant resume could not be found'
-    );
-  });
-
-  it('should reject a resume without an ID', async () => {
-    resumeRepository.findById.mockResolvedValue(
-      new Resume({
-        userId: 'worker-1',
-        originalName: 'resume.pdf',
-        mimeType: 'application/pdf',
-        size: 1000,
-        extractedText: 'Resume text',
-      })
-    );
-
-    await expect(useCase.execute('application-1', 'recruiter-1', 'access-token')).rejects.toThrow(
-      'Applicant resume could not be found'
-    );
+    expect(resumeParser.extractText).toHaveBeenCalledWith(documentBuffer, 'application/pdf');
   });
 
   it('should calculate and save a new job match when cache is empty', async () => {
     await useCase.execute('application-1', 'recruiter-1', 'access-token');
 
     expect(jobMatcher.match).toHaveBeenCalledWith(
-      resume.extractedText,
+      extractedText,
       expect.objectContaining({
         title: job.title,
         skills: job.skills,
@@ -230,7 +253,7 @@ describe('CalculateRecruiterJobMatch', () => {
     expect(savedMatch).toBeInstanceOf(JobMatch);
     expect(savedMatch.workerId).toBe('worker-1');
     expect(savedMatch.jobId).toBe('job-1');
-    expect(savedMatch.resumeId).toBe('resume-1');
+    expect(savedMatch.resumeId).toBe(resumeId);
     expect(savedMatch.analysis).toEqual(analysis);
     expect(savedMatch.jobFingerprint).toMatch(/^[a-f0-9]{64}$/);
   });
@@ -239,7 +262,7 @@ describe('CalculateRecruiterJobMatch', () => {
     const cachedMatch = new JobMatch({
       workerId: 'worker-1',
       jobId: 'job-1',
-      resumeId: 'resume-1',
+      resumeId,
       analysis,
       jobFingerprint: 'existing-fingerprint',
     });
@@ -259,7 +282,7 @@ describe('CalculateRecruiterJobMatch', () => {
     expect(jobMatchRepository.find).toHaveBeenCalledWith(
       'worker-1',
       'job-1',
-      'resume-1',
+      resumeId,
       expect.stringMatching(/^[a-f0-9]{64}$/)
     );
   });
@@ -281,6 +304,25 @@ describe('CalculateRecruiterJobMatch', () => {
     expect(secondFingerprint).not.toBe(firstFingerprint);
   });
 
+  it('should generate a different resume ID when the current resume changes', async () => {
+    await useCase.execute('application-1', 'recruiter-1', 'access-token');
+
+    const firstResumeId = jobMatchRepository.find.mock.calls[0][2];
+
+    const updatedBuffer = Buffer.from('updated applicant resume content');
+
+    resumeDocumentReader.download.mockResolvedValue({
+      buffer: updatedBuffer,
+      mimeType: 'application/pdf',
+    });
+
+    await useCase.execute('application-1', 'recruiter-1', 'access-token');
+
+    const secondResumeId = jobMatchRepository.find.mock.calls[1][2];
+
+    expect(secondResumeId).not.toBe(firstResumeId);
+  });
+
   it('should propagate application service errors', async () => {
     applicationServiceClient.getApplicationById.mockRejectedValue(
       new Error('Application service unavailable')
@@ -291,11 +333,29 @@ describe('CalculateRecruiterJobMatch', () => {
     );
   });
 
-  it('should propagate resume repository errors', async () => {
-    resumeRepository.findById.mockRejectedValue(new Error('Database unavailable'));
+  it('should propagate profile service errors', async () => {
+    profileServiceClient.getWorkerProfile.mockRejectedValue(
+      new Error('Profile service unavailable')
+    );
 
     await expect(useCase.execute('application-1', 'recruiter-1', 'access-token')).rejects.toThrow(
-      'Database unavailable'
+      'Profile service unavailable'
+    );
+  });
+
+  it('should propagate resume download errors', async () => {
+    resumeDocumentReader.download.mockRejectedValue(new Error('Resume download failed'));
+
+    await expect(useCase.execute('application-1', 'recruiter-1', 'access-token')).rejects.toThrow(
+      'Resume download failed'
+    );
+  });
+
+  it('should propagate resume parsing errors', async () => {
+    resumeParser.extractText.mockRejectedValue(new Error('Resume parsing failed'));
+
+    await expect(useCase.execute('application-1', 'recruiter-1', 'access-token')).rejects.toThrow(
+      'Resume parsing failed'
     );
   });
 
