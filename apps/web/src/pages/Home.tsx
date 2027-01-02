@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -21,12 +21,16 @@ function Home() {
 
   const role = user?.role?.toUpperCase() as UserRole | undefined;
 
+  if (isAuthenticated && role === 'ADMIN') {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
       <AppHeader />
 
       <main className="flex-1">
-        {!isAuthenticated || role === 'ADMIN' ? (
+        {!isAuthenticated ? (
           <PublicHome />
         ) : role === 'WORKER' ? (
           <WorkerHome name={user?.name || 'Worker'} />
