@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { PDFDocument } from 'pdf-lib';
 
 import { cloudinary } from './cloudinary.js';
 import type { ResumeStorage } from '../../application/services/ResumeStorage.js';
@@ -22,13 +23,33 @@ const getResumeExtension = (fileBuffer: Buffer): string => {
   throw new Error('Only PDF and DOCX resumes are supported.');
 };
 
+const sanitizeFileName = (originalFileName: string, extension: string): string => {
+  const nameWithoutExtension = originalFileName
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 100);
+
+  return `${nameWithoutExtension || 'resume'}${extension}`;
+};
+
 export class CloudinaryResumeStorage implements ResumeStorage {
-  async upload(fileBuffer: Buffer, userId: string): Promise<string> {
+  async upload(fileBuffer: Buffer, userId: string, originalFileName: string): Promise<string> {
     if (!fileBuffer || fileBuffer.length === 0) {
       throw new Error('Resume file is empty.');
     }
 
     const extension = getResumeExtension(fileBuffer);
+    const filename = sanitizeFileName(originalFileName, extension);
+    let uploadBuffer = fileBuffer;
+
+    if (extension === '.pdf') {
+      const pdfDocument = await PDFDocument.load(fileBuffer);
+      pdfDocument.setTitle(filename);
+
+      const updatedPdf = await pdfDocument.save();
+      uploadBuffer = Buffer.from(updatedPdf);
+    }
     const uniqueId = randomUUID();
 
     const publicId = `${userId}-${uniqueId}-resume${extension}`;
@@ -39,13 +60,13 @@ export class CloudinaryResumeStorage implements ResumeStorage {
           folder: 'job-portal/resumes',
           resource_type: 'raw',
           public_id: publicId,
+          filename_override: filename,
           overwrite: false,
           timeout: 120000,
         },
         (error, result) => {
           if (error) {
             console.error('Cloudinary resume upload error:', error);
-
             reject(new Error('Unable to upload resume.'));
             return;
           }
@@ -59,7 +80,7 @@ export class CloudinaryResumeStorage implements ResumeStorage {
         }
       );
 
-      uploadStream.end(fileBuffer);
+      uploadStream.end(uploadBuffer);
     });
   }
 }

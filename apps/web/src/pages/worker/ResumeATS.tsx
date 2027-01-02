@@ -178,7 +178,7 @@ const ResumeATS = () => {
           <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Resume ATS Analyzer</h1>
 
           <p className="mt-2 text-sm text-slate-500">
-            Upload your resume and discover how to improve your professional profile with Gemini AI.
+            Upload your resume and discover how to improve your professional profile with x`AI.
           </p>
         </div>
 

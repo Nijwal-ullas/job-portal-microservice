@@ -124,6 +124,7 @@ export class WorkerProfileController {
       const profile = await this.uploadWorkerResume.execute({
         userId,
         fileBuffer: req.file.buffer,
+        originalFileName: req.file.originalname,
       });
 
       res.status(200).json({

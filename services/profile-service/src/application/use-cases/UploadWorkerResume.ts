@@ -8,14 +8,22 @@ export class UploadWorkerResume {
     private readonly resumeStorage: ResumeStorage
   ) {}
 
-  async execute(input: { userId: string; fileBuffer: Buffer }): Promise<WorkerProfile> {
+  async execute(input: {
+    userId: string;
+    fileBuffer: Buffer;
+    originalFileName: string;
+  }): Promise<WorkerProfile> {
     const existingProfile = await this.workerProfileRepository.findByUserId(input.userId);
 
     if (!existingProfile) {
       throw new Error('Please create your worker profile first');
     }
 
-    const resumeUrl = await this.resumeStorage.upload(input.fileBuffer, input.userId);
+    const resumeUrl = await this.resumeStorage.upload(
+      input.fileBuffer,
+      input.userId,
+      input.originalFileName
+    );
 
     const updatedProfile = WorkerProfile.create({
       id: existingProfile.id,
