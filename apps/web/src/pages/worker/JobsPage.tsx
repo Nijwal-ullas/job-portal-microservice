@@ -487,14 +487,6 @@ const JobsPage = () => {
                 </button>
               )}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setSearch(search.trim())}
-              className="rounded-xl bg-blue-600 px-7 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
-            >
-              Search Jobs
-            </button>
           </div>
         </section>
 

@@ -210,14 +210,9 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
         console.error('Failed to load notifications:', error);
       }
     };
-
     void loadInitialNotifications();
 
     const socket = createNotificationSocket(accessToken);
-
-    socket.on('connect', () => {
-      console.log('Notification Socket connected:', socket.id);
-    });
 
     socket.on('notification:new', (notification: Notification) => {
       if (!active) return;

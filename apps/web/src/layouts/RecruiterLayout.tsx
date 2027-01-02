@@ -21,7 +21,7 @@ const RecruiterLayout = ({ children, showSidebar = true }: RecruiterLayoutProps)
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 lg:flex-row lg:px-6">
         {showSidebar && (
           <>
-            <aside className="w-full shrink-0 lg:sticky lg:top-6 lg:h-fit lg:w-64">
+            <aside className="w-full shrink-0 self-start lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:w-64 lg:overflow-y-auto">
               <div className="hidden lg:block">
                 <RecruiterSidebar />
               </div>

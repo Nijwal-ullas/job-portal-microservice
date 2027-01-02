@@ -42,7 +42,6 @@ const ResumeATS = () => {
 
   const [resumes, setResumes] = useState<ResumeRecord[]>([]);
   const [selectedResume, setSelectedResume] = useState<ResumeRecord | null>(null);
-  const [applicationResumeId, setApplicationResumeId] = useState<string>('');
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -56,14 +55,6 @@ const ResumeATS = () => {
       setLoadingHistory(true);
       const data = await getResumeHistory();
       setResumes(data);
-
-      setApplicationResumeId((currentId) => {
-        if (currentId && data.some((resume) => resume.id === currentId)) {
-          return currentId;
-        }
-
-        return data[0]?.id ?? '';
-      });
     } catch {
       setError('Unable to load your resume history.');
     } finally {
@@ -72,17 +63,31 @@ const ResumeATS = () => {
   }, []);
 
   useEffect(() => {
-    void getResumeHistory()
-      .then((data) => {
-        setResumes(data);
-        setApplicationResumeId(data[0]?.id ?? '');
-      })
-      .catch(() => {
-        setError('Unable to load your resume history.');
-      })
-      .finally(() => {
-        setLoadingHistory(false);
-      });
+    let active = true;
+
+    const fetchHistory = async () => {
+      try {
+        const data = await getResumeHistory();
+
+        if (active) {
+          setResumes(data);
+        }
+      } catch {
+        if (active) {
+          setError('Unable to load your resume history.');
+        }
+      } finally {
+        if (active) {
+          setLoadingHistory(false);
+        }
+      }
+    };
+
+    void fetchHistory();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleFileChange = (file?: File) => {
@@ -300,13 +305,13 @@ const ResumeATS = () => {
             ) : (
               <>
                 <Sparkles size={19} />
-                Upload and Analyze
+                Analyze
               </>
             )}
           </button>
 
           <p className="mt-3 text-xs text-slate-400">
-            Your resume is processed by our ATS service and Gemini AI.
+            Your resume is processed by our ATS service.
           </p>
         </section>
 
@@ -504,26 +509,6 @@ const ResumeATS = () => {
             )}
           </section>
         )}
-
-        <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
-          <h2 className="font-bold text-emerald-900">Resume selected for job applications</h2>
-
-          {resumes.find((resume) => resume.id === applicationResumeId) ? (
-            <div className="mt-2">
-              <p className="text-sm text-emerald-800">
-                {resumes.find((resume) => resume.id === applicationResumeId)?.originalName}
-              </p>
-
-              <p className="mt-1 text-xs text-emerald-700">
-                This ATS resume will be used when applying for jobs.
-              </p>
-            </div>
-          ) : (
-            <p className="mt-2 text-sm text-emerald-800">
-              Upload an ATS resume and select it before applying for jobs.
-            </p>
-          )}
-        </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">

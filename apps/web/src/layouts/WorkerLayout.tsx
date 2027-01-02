@@ -15,7 +15,11 @@ const WorkerLayout = ({ children, showSidebar = false }: WorkerLayoutProps) => {
       <WorkerHeader />
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 lg:flex-row lg:px-6">
-        {showSidebar && <WorkerSidebar />}
+        {showSidebar && (
+          <aside className="sticky top-24 h-fit shrink-0 self-start lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+            <WorkerSidebar />
+          </aside>
+        )}
 
         <main className="min-w-0 flex-1">{children}</main>
       </div>

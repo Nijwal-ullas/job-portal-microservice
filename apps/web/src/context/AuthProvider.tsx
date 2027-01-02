@@ -77,22 +77,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   useEffect(() => {
     if (!messageSocket) return;
 
-    messageSocket.on('connect', () => {
-      console.log('Message Socket connected:', messageSocket.id);
-    });
-
-    messageSocket.on('connection:success', (data) => {
-      console.log('Message Service authenticated:', data);
-    });
-
-    messageSocket.on('connect_error', (error) => {
-      console.error('Message Socket connection failed:', error.message);
-    });
-
-    messageSocket.on('disconnect', (reason) => {
-      console.log('Message Socket disconnected:', reason);
-    });
-
     messageSocket.connect();
 
     return () => {
