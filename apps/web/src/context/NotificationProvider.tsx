@@ -30,6 +30,11 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
+    if (user.role !== 'WORKER' && user.role !== 'RECRUITER') {
+      setMessageUnreadCount(0);
+      return;
+    }
+
     try {
       const conversations = await getMyConversations();
 
