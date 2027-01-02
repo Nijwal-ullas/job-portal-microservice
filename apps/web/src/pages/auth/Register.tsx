@@ -255,7 +255,7 @@ function Register() {
                   />
 
                   <div>
-                    <p className="text-sm font-bold text-slate-800">Worker</p>
+                    <p className="text-sm font-bold text-slate-800">Candidate</p>
                     <p className="text-[10px] text-slate-500">Find jobs</p>
                   </div>
                 </button>

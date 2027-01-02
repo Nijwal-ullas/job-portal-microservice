@@ -97,12 +97,12 @@ const AdminDashboard = () => {
       description: 'Registered recruiter accounts',
     },
     {
-      label: 'Total Workers',
+      label: 'Total Candidates',
       value: stats.totalWorkers,
       icon: Users,
       color: 'text-emerald-400',
       background: 'bg-emerald-500/10',
-      description: 'Registered worker accounts',
+      description: 'Registered candidate accounts',
     },
     {
       label: 'Total Applications',
@@ -172,7 +172,7 @@ const AdminDashboard = () => {
           </h1>
 
           <p className="mt-2 max-w-2xl text-sm text-slate-400">
-            Monitor workers, recruiters, applications and overall job portal activity from one
+            Monitor candidates, recruiters, applications and overall job portal activity from one
             central dashboard.
           </p>
         </div>
@@ -236,8 +236,8 @@ const AdminDashboard = () => {
         <div className="rounded-2xl border border-slate-800 bg-[#111b30] p-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-white">Worker Management</h2>
-              <p className="mt-1 text-xs text-slate-400">Worker account overview</p>
+              <h2 className="font-semibold text-white">Candidate Management</h2>
+              <p className="mt-1 text-xs text-slate-400">Candidate account overview</p>
             </div>
 
             <Users size={21} className="text-emerald-400" />
@@ -247,7 +247,7 @@ const AdminDashboard = () => {
             <div className="rounded-xl bg-slate-900/70 p-4">
               <UserCheck className="mb-3 text-emerald-400" size={20} />
               <p className="text-2xl font-bold text-white">{loading ? '—' : stats.activeWorkers}</p>
-              <p className="mt-1 text-xs text-slate-400">Active Workers</p>
+              <p className="mt-1 text-xs text-slate-400">Active Candidates</p>
             </div>
 
             <div className="rounded-xl bg-slate-900/70 p-4">
@@ -255,13 +255,13 @@ const AdminDashboard = () => {
               <p className="text-2xl font-bold text-white">
                 {loading ? '—' : stats.suspendedWorkers}
               </p>
-              <p className="mt-1 text-xs text-slate-400">Suspended Workers</p>
+              <p className="mt-1 text-xs text-slate-400">Suspended Candidates</p>
             </div>
           </div>
 
           <div className="mt-5 border-t border-slate-800 pt-4">
             <div className="flex justify-between text-sm">
-              <span className="text-slate-400">Total workers</span>
+              <span className="text-slate-400">Total Candidates</span>
               <span className="font-semibold text-white">{loading ? '—' : stats.totalWorkers}</span>
             </div>
           </div>
@@ -445,7 +445,7 @@ const AdminDashboard = () => {
             <table className="w-full min-w-[550px] text-left">
               <thead className="bg-slate-900/50 text-[11px] uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="px-6 py-4 font-semibold">Worker ID</th>
+                  <th className="px-6 py-4 font-semibold">Candidate ID</th>
                   <th className="px-6 py-4 font-semibold">Application Date</th>
                   <th className="px-6 py-4 font-semibold">Status</th>
                 </tr>

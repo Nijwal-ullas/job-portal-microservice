@@ -33,7 +33,7 @@ function Home() {
         {!isAuthenticated ? (
           <PublicHome />
         ) : role === 'WORKER' ? (
-          <WorkerHome name={user?.name || 'Worker'} />
+          <WorkerHome name={user?.name || 'Candidate'} />
         ) : role === 'RECRUITER' ? (
           <RecruiterHome name={user?.name || 'Recruiter'} />
         ) : (
@@ -68,7 +68,7 @@ function PublicHome() {
             </h1>
 
             <p className="mt-7 max-w-xl text-base leading-8 text-slate-300">
-              SkillConnect AI brings professional workers and recruiters together. Discover
+              SkillConnect AI brings professional candidates and recruiters together. Discover
               opportunities, showcase your skills and make meaningful career connections through one
               platform.
             </p>
@@ -165,7 +165,7 @@ function WorkerHome({ name }: { name: string }) {
         <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
 
         <div className="relative">
-          <span className="text-sm font-medium text-blue-100">WORKER WORKSPACE</span>
+          <span className="text-sm font-medium text-blue-100">CANDIDATE WORKSPACE</span>
 
           <h1 className="mt-4 text-3xl font-extrabold text-white sm:text-4xl">
             Welcome back, {name}!

@@ -36,7 +36,7 @@ const WorkerDashboard = () => {
           setApplications(data);
         }
       } catch (err) {
-        console.error('Failed to load worker applications:', err);
+        console.error('Failed to load candidate applications:', err);
 
         if (isActive) {
           setError('Unable to load your application statistics. Please try again.');
@@ -140,7 +140,7 @@ const WorkerDashboard = () => {
               </span>
 
               <h1 className="mt-5 text-2xl font-bold tracking-tight sm:text-3xl">
-                Welcome back, {user?.name?.split(' ')[0] || 'Worker'}!
+                Welcome back, {user?.name?.split(' ')[0] || 'Candidate'}!
               </h1>
 
               <p className="mt-3 max-w-lg text-sm leading-6 text-blue-100/80 sm:text-base">

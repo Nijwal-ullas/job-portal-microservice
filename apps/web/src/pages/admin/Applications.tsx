@@ -245,7 +245,7 @@ const Applications = () => {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search worker, company or job..."
+              placeholder="Search candidate, company or job..."
               className="w-full rounded-xl border border-slate-700 bg-slate-950 py-3 pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-blue-500"
             />
           </div>
@@ -272,7 +272,7 @@ const Applications = () => {
           <table className="w-full min-w-[850px] text-left">
             <thead>
               <tr className="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-500">
-                <th className="px-4 py-4 font-semibold">Worker</th>
+                <th className="px-4 py-4 font-semibold">Candidate</th>
                 <th className="px-4 py-4 font-semibold">Job</th>
                 <th className="px-4 py-4 font-semibold">Company</th>
                 <th className="px-4 py-4 font-semibold">Status</th>
@@ -289,7 +289,9 @@ const Applications = () => {
                 return (
                   <tr key={application.id} className="transition hover:bg-slate-800/30">
                     <td className="px-4 py-4">
-                      <p className="font-medium text-white">{worker?.name || 'Unknown worker'}</p>
+                      <p className="font-medium text-white">
+                        {worker?.name || 'Unknown candidate'}
+                      </p>
                       <p className="mt-1 text-xs text-slate-500">
                         {worker?.email || application.workerId}
                       </p>
@@ -366,9 +368,9 @@ const Applications = () => {
             <div className="space-y-5 p-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
-                  <p className="text-xs text-slate-500">Worker</p>
+                  <p className="text-xs text-slate-500">Candidate</p>
                   <p className="mt-2 font-semibold">
-                    {getWorker(selectedApplication.workerId)?.name || 'Unknown worker'}
+                    {getWorker(selectedApplication.workerId)?.name || 'Unknown candidate'}
                   </p>
                   <p className="mt-1 break-all text-xs text-slate-400">
                     {getWorker(selectedApplication.workerId)?.email || selectedApplication.workerId}

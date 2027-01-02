@@ -60,7 +60,7 @@ function WorkerDetails() {
   useEffect(() => {
     const fetchWorkerDetails = async () => {
       if (!id) {
-        setError('Worker ID is missing.');
+        setError('Candidate ID is missing.');
         setLoading(false);
         return;
       }
@@ -73,7 +73,7 @@ function WorkerDetails() {
         const selectedWorker = workers.find((item) => item.id === id);
 
         if (!selectedWorker) {
-          setError('Worker account not found.');
+          setError('Candidate account not found.');
           return;
         }
 
@@ -120,7 +120,7 @@ function WorkerDetails() {
 
         setApplications(enrichedApplications);
       } catch {
-        setError('Unable to load worker details. Please try again.');
+        setError('Unable to load candidate details. Please try again.');
       } finally {
         setLoading(false);
       }
@@ -154,22 +154,22 @@ function WorkerDetails() {
       const updatedWorker = updatedWorkers.find((item) => item.id === worker.id);
 
       if (!updatedWorker) {
-        throw new Error('Unable to refresh worker account information.');
+        throw new Error('Unable to refresh candidate account information.');
       }
 
       setWorker(updatedWorker);
 
       setStatusMessage(
         newStatus === 'SUSPENDED'
-          ? 'Worker account suspended successfully.'
-          : 'Worker account restored successfully.'
+          ? 'Candidate account suspended successfully.'
+          : 'Candidate account restored successfully.'
       );
 
       setShowStatusModal(false);
       setSuspendReason('');
     } catch (err: unknown) {
       setStatusError(
-        err instanceof Error ? err.message : 'Unable to update worker account status.'
+        err instanceof Error ? err.message : 'Unable to update candidate account status.'
       );
     } finally {
       setUpdatingStatus(false);
@@ -208,15 +208,15 @@ function WorkerDetails() {
       <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-8 text-center">
         <AlertCircle className="mx-auto mb-3 h-8 w-8 text-red-400" />
 
-        <h2 className="text-lg font-semibold text-white">Unable to load worker</h2>
+        <h2 className="text-lg font-semibold text-white">Unable to load candidate</h2>
 
-        <p className="mt-2 text-sm text-slate-400">{error || 'Worker account not found.'}</p>
+        <p className="mt-2 text-sm text-slate-400">{error || 'Candidate account not found.'}</p>
 
         <button
           onClick={() => navigate('/admin/workers')}
           className="mt-5 rounded-lg bg-slate-700 px-4 py-2 text-sm text-white hover:bg-slate-600"
         >
-          Back to Workers
+          Back to Candidates
         </button>
       </div>
     );
@@ -229,7 +229,7 @@ function WorkerDetails() {
         className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"
       >
         <ArrowLeft size={16} />
-        Back to Workers
+        Back to Candidates
       </button>
 
       {statusMessage && (
@@ -249,7 +249,7 @@ function WorkerDetails() {
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-500/10 text-2xl font-bold text-blue-400">
-              {worker.name?.charAt(0)?.toUpperCase() || 'W'}
+              {worker.name?.charAt(0)?.toUpperCase() || 'C'}
             </div>
 
             <div>
@@ -275,7 +275,7 @@ function WorkerDetails() {
               ) : (
                 <ShieldAlert className="text-red-400" size={18} />
               )}
-              Worker account
+              Candidate account
             </div>
 
             <button
@@ -294,7 +294,7 @@ function WorkerDetails() {
               {worker.accountStatus === 'ACTIVE' ? (
                 <>
                   <Ban size={16} />
-                  Suspend Worker
+                  Suspend Candidate
                 </>
               ) : (
                 <>
@@ -344,7 +344,7 @@ function WorkerDetails() {
 
           <div>
             <h2 className="font-semibold text-white">Professional Profile</h2>
-            <p className="text-xs text-slate-500">Worker information and background</p>
+            <p className="text-xs text-slate-500">Candidate information and background</p>
           </div>
         </div>
 
@@ -421,7 +421,7 @@ function WorkerDetails() {
           </div>
         ) : (
           <p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-500">
-            This worker has not created a professional profile yet.
+            This candidate has not created a professional profile yet.
           </p>
         )}
       </section>
@@ -435,7 +435,7 @@ function WorkerDetails() {
 
             <div>
               <h2 className="font-semibold text-white">Application History</h2>
-              <p className="text-xs text-slate-500">Jobs this worker has applied for</p>
+              <p className="text-xs text-slate-500">Jobs this candidate has applied for</p>
             </div>
           </div>
         </div>
@@ -505,7 +505,7 @@ function WorkerDetails() {
         ) : (
           <div className="p-10 text-center">
             <Calendar className="mx-auto mb-3 text-slate-600" size={28} />
-            <p className="text-sm text-slate-400">No applications found for this worker.</p>
+            <p className="text-sm text-slate-400">No applications found for this candidate.</p>
           </div>
         )}
       </section>
@@ -527,8 +527,8 @@ function WorkerDetails() {
 
                 <h2 className="text-lg font-semibold text-white">
                   {worker.accountStatus === 'ACTIVE'
-                    ? 'Suspend worker account?'
-                    : 'Restore worker account?'}
+                    ? 'Suspend candidate account?'
+                    : 'Restore candidate account?'}
                 </h2>
 
                 <p className="mt-1 text-sm text-slate-400">
@@ -560,13 +560,13 @@ function WorkerDetails() {
                   value={suspendReason}
                   onChange={(event) => setSuspendReason(event.target.value)}
                   rows={4}
-                  placeholder="Explain why this worker account is being suspended..."
+                  placeholder="Explain why this candidate account is being suspended..."
                   className="w-full resize-none rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500"
                 />
               </>
             ) : (
               <p className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm leading-6 text-slate-300">
-                This will remove the suspension and restore the worker's access to the platform.
+                This will remove the suspension and restore the candidate's access to the platform.
               </p>
             )}
 

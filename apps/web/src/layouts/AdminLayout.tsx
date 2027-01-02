@@ -20,7 +20,7 @@ const navigation = [
     icon: LayoutDashboard,
   },
   {
-    label: 'Workers',
+    label: 'Candidates',
     path: '/admin/workers',
     icon: Users,
   },

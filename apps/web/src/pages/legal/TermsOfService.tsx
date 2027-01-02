@@ -59,7 +59,9 @@ const TermsOfService = () => {
             </section>
 
             <section>
-              <h2 className="mb-2 text-lg font-semibold text-white">4. Worker Responsibilities</h2>
+              <h2 className="mb-2 text-lg font-semibold text-white">
+                4. Candidate Responsibilities
+              </h2>
               <ul className="list-disc space-y-2 pl-6">
                 <li>Provide truthful information in your profile and applications.</li>
                 <li>Upload resumes and documents that you have the right to share.</li>

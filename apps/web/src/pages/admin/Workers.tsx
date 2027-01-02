@@ -47,7 +47,7 @@ const Workers = () => {
       const data = await getAllWorkers();
       setWorkers(data);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to load workers';
+      const message = err instanceof Error ? err.message : 'Failed to load candidates';
 
       setError(message);
     } finally {
@@ -137,7 +137,7 @@ const Workers = () => {
       setSelectedWorker(null);
       setSuspendReason('');
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to update worker status';
+      const message = err instanceof Error ? err.message : 'Failed to update candidate status';
 
       setError(message);
     } finally {
@@ -178,10 +178,10 @@ const Workers = () => {
             <span>Platform Management</span>
           </div>
 
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Worker Management</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Candidate Management</h1>
 
           <p className="mt-2 text-sm text-slate-400">
-            View worker accounts and manage their access to the platform.
+            View candidate accounts and manage their access to the platform.
           </p>
         </div>
 
@@ -230,7 +230,7 @@ const Workers = () => {
         <div className="border-b border-slate-800 p-5">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div>
-              <h2 className="text-lg font-semibold">Worker Accounts</h2>
+              <h2 className="text-lg font-semibold">Candidate Accounts</h2>
               <p className="mt-1 text-sm text-slate-400">
                 Manage account status and platform access.
               </p>
@@ -254,7 +254,7 @@ const Workers = () => {
 
           <div className="mt-5 flex flex-wrap gap-2">
             {[
-              { label: 'All Workers', value: 'ALL' },
+              { label: 'All Candidates', value: 'ALL' },
               { label: 'Active', value: 'ACTIVE' },
               { label: 'Suspended', value: 'SUSPENDED' },
             ].map((item) => (
@@ -293,13 +293,13 @@ const Workers = () => {
         {loading ? (
           <div className="flex flex-col items-center justify-center gap-3 py-20 text-slate-400">
             <Loader2 size={28} className="animate-spin text-blue-400" />
-            <p className="text-sm">Loading worker accounts...</p>
+            <p className="text-sm">Loading candidates accounts...</p>
           </div>
         ) : filteredWorkers.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-5 py-20 text-center">
             <Users size={36} className="mb-3 text-slate-600" />
 
-            <h3 className="font-semibold text-slate-300">No workers found</h3>
+            <h3 className="font-semibold text-slate-300">No candidates found</h3>
 
             <p className="mt-2 text-sm text-slate-500">Try changing the filter or search term.</p>
           </div>
@@ -309,7 +309,7 @@ const Workers = () => {
               <table className="w-full text-left">
                 <thead className="border-b border-slate-800 bg-slate-950/60">
                   <tr className="text-xs uppercase tracking-wider text-slate-500">
-                    <th className="px-6 py-4 font-medium">Worker</th>
+                    <th className="px-6 py-4 font-medium">Candidate</th>
                     <th className="px-6 py-4 font-medium">Account Status</th>
                     <th className="px-6 py-4 font-medium">Suspension Reason</th>
                     <th className="px-6 py-4 text-right font-medium">Action</th>
@@ -426,7 +426,7 @@ const Workers = () => {
                     onClick={() => navigate(`/admin/workers/${worker.id}`)}
                     className="mt-4 w-full rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-sm font-medium text-blue-400 transition hover:bg-blue-500/20"
                   >
-                    View Worker Details
+                    View Candidate Details
                   </button>
 
                   <button
@@ -442,7 +442,7 @@ const Workers = () => {
                         : 'bg-emerald-500/10 text-emerald-400'
                     }`}
                   >
-                    {worker.accountStatus === 'ACTIVE' ? 'Suspend Worker' : 'Restore Worker'}
+                    {worker.accountStatus === 'ACTIVE' ? 'Suspend Candidate' : 'Restore Candidate'}
                   </button>
                 </div>
               ))}
@@ -452,7 +452,7 @@ const Workers = () => {
 
         {!loading && filteredWorkers.length > 0 && (
           <div className="border-t border-slate-800 px-5 py-4 text-sm text-slate-500">
-            Showing {filteredWorkers.length} of {totalWorkers} workers
+            Showing {filteredWorkers.length} of {totalWorkers} candidates
           </div>
         )}
       </div>
@@ -494,7 +494,7 @@ const Workers = () => {
             </div>
 
             <h2 className="text-xl font-semibold">
-              {modal === 'SUSPEND' ? 'Suspend Worker' : 'Restore Worker'}
+              {modal === 'SUSPEND' ? 'Suspend Candidate' : 'Restore Candidate'}
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-slate-400">

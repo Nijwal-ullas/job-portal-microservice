@@ -42,9 +42,9 @@ const PrivacyPolicy = () => {
               <p>Depending on how you use the platform, information may include:</p>
               <ul className="list-disc space-y-2 pl-6">
                 <li>Name, email address, and account credentials.</li>
-                <li>Worker profile information, skills, education, and experience.</li>
+                <li>Candidate profile information, skills, education, and experience.</li>
                 <li>Recruiter information, company details, and contact information.</li>
-                <li>Resumes, application details, and cover letters submitted by workers.</li>
+                <li>Resumes, application details, and cover letters submitted by candidates.</li>
                 <li>Job listings and recruitment-related information.</li>
                 <li>Technical information needed to operate and secure the platform.</li>
               </ul>
@@ -56,7 +56,7 @@ const PrivacyPolicy = () => {
               <ul className="list-disc space-y-2 pl-6">
                 <li>Create and manage user accounts.</li>
                 <li>Authenticate users and protect account security.</li>
-                <li>Allow workers to search and apply for jobs.</li>
+                <li>Allow candidates to search and apply for jobs.</li>
                 <li>Allow recruiters to publish jobs and review applications.</li>
                 <li>Allow administrators to manage platform operations and account approvals.</li>
                 <li>Improve platform functionality and troubleshoot technical issues.</li>
@@ -67,7 +67,7 @@ const PrivacyPolicy = () => {
               <h2 className="mb-2 text-lg font-semibold text-white">4. Sharing of Information</h2>
               <p>
                 Information may be visible to other users when necessary for platform functionality.
-                For example, recruiters may access relevant worker profile and application
+                For example, recruiters may access relevant candidate profile and application
                 information when reviewing applications. Administrators may access information
                 required to manage and secure the platform.
               </p>

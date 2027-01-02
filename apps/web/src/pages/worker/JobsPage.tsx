@@ -163,7 +163,7 @@ const JobsPage = () => {
         }
       } catch (error) {
         if (!cancelled) {
-          console.error('Failed to fetch worker profile:', error);
+          console.error('Failed to fetch Candidate Profile:', error);
           setWorkerProfile(null);
         }
       } finally {
@@ -310,7 +310,7 @@ const JobsPage = () => {
     const resumeUrl = workerProfile?.resumeUrl;
 
     if (!resumeUrl) {
-      setFormError('Please upload your resume in your Worker Profile before applying.');
+      setFormError('Please upload your resume in your Candidate Profile before applying.');
       return;
     }
 
@@ -371,7 +371,7 @@ const JobsPage = () => {
     if (!workerProfile?.resumeUrl) {
       setMatchErrors((previous) => ({
         ...previous,
-        [job.id]: 'Please upload your resume in your Worker Profile.',
+        [job.id]: 'Please upload your resume in your Candidate Profile.',
       }));
       return;
     }
@@ -713,7 +713,7 @@ const JobsPage = () => {
                         </div>
 
                         <p className="mt-1 text-xs text-slate-500">
-                          Compare this job with your Worker Profile resume.
+                          Compare this job with your Candidate Profile resume.
                         </p>
                       </div>
 
@@ -732,7 +732,7 @@ const JobsPage = () => {
                           </div>
 
                           <p className="mt-2 text-xs leading-5 text-amber-700">
-                            Upload your resume in your Worker Profile before checking your AI job
+                            Upload your resume in your Candidate Profile before checking your AI job
                             match.
                           </p>
 
@@ -740,7 +740,7 @@ const JobsPage = () => {
                             href="/worker/profile"
                             className="mt-2 inline-block text-sm font-semibold text-indigo-700 hover:underline"
                           >
-                            Update Worker Profile
+                            Update Candidate Profile
                           </a>
                         </div>
                       ) : matchResults[job.id] ? (
@@ -989,7 +989,6 @@ const JobsPage = () => {
           </div>
         )}
 
-        {/* AI Job Match Analysis Modal */}
         {selectedMatchJob &&
           matchResults[selectedMatchJob.id] &&
           (() => {
@@ -1223,7 +1222,7 @@ const JobsPage = () => {
                   ) : (
                     <div className="rounded-lg border border-red-200 bg-red-50 p-4">
                       <p className="text-sm font-medium text-red-700">
-                        No resume found in your Worker Profile.
+                        No resume found in your Candidate Profile.
                       </p>
 
                       <a

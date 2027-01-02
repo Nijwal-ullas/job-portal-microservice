@@ -41,8 +41,6 @@ const InterviewPreCheck = () => {
     }
   }, [cameraStream]);
 
-  // Attach the shared screen stream to the preview.
-  // Do not stop the stream during effect cleanup.
   useEffect(() => {
     if (screenVideoRef.current) {
       screenVideoRef.current.srcObject = screenStream;
@@ -58,7 +56,6 @@ const InterviewPreCheck = () => {
         throw new Error('Camera access is not supported by this browser.');
       }
 
-      // Avoid requesting a second camera stream.
       if (cameraStream?.active) {
         setCameraLoading(false);
         return;
@@ -139,7 +136,6 @@ const InterviewPreCheck = () => {
   const allChecksPassed =
     Boolean(cameraStream?.active) && Boolean(screenStream?.active) && isOnline;
 
-  // IMPORTANT: Keep both streams active when navigating.
   const handleContinue = () => {
     if (!allChecksPassed || !applicationId) return;
 
@@ -192,7 +188,6 @@ const InterviewPreCheck = () => {
         </div>
 
         <div className="grid gap-5 lg:grid-cols-2">
-          {/* Camera check */}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 p-5">
               <div className="flex items-center gap-3">
@@ -272,7 +267,6 @@ const InterviewPreCheck = () => {
             </div>
           </section>
 
-          {/* Screen sharing check */}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 p-5">
               <div className="flex items-center gap-3">
@@ -353,7 +347,6 @@ const InterviewPreCheck = () => {
           </section>
         </div>
 
-        {/* Internet check */}
         <section className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">
             <div
@@ -383,7 +376,6 @@ const InterviewPreCheck = () => {
           </span>
         </section>
 
-        {/* Readiness */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex items-start gap-4">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">

@@ -232,7 +232,6 @@ const InterviewRoom = () => {
     let screenRecorder: MediaRecorder | null = null;
 
     try {
-      // Obtain explicit consent before starting either recording.
       await acceptRecordingConsent(sessionId);
 
       const mimeType = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(
@@ -265,7 +264,6 @@ const InterviewRoom = () => {
       webcamRecorder = createRecorder(cameraStream, 'WEBCAM');
       screenRecorder = createRecorder(screenStream, 'SCREEN');
 
-      // Start both recorders.
       webcamRecorder.start(1000);
       screenRecorder.start(1000);
 
@@ -461,7 +459,6 @@ const InterviewRoom = () => {
     };
   }, [cameraStream, isLoading]);
 
-  // Screen-sharing preview
   useEffect(() => {
     const video = screenVideoRef.current;
 
@@ -535,7 +532,6 @@ const InterviewRoom = () => {
     startListening();
   };
 
-  // Save the current answer before moving to another question.
   const goToQuestion = async (index: number) => {
     if (index < 0 || index >= questions.length || index === currentIndex || isSavingAnswer) {
       return;
@@ -578,7 +574,6 @@ const InterviewRoom = () => {
     }
   };
 
-  // Save the final question before opening the confirmation modal.
   const handleOpenSubmit = async () => {
     if (!sessionId || !currentQuestion || isSavingAnswer) {
       return;
@@ -644,8 +639,6 @@ const InterviewRoom = () => {
       setIsSubmitting(true);
       setSubmitError('');
 
-      // Finalize both recorders. The resulting blobs are cached in refs,
-      // so a failed upload can be retried without losing the recordings.
       const [webcamBlob, screenBlob] = await Promise.all([
         finalizeRecorder(webcamRecorderRef.current, 'WEBCAM'),
         finalizeRecorder(screenRecorderRef.current, 'SCREEN'),
@@ -661,8 +654,6 @@ const InterviewRoom = () => {
         { type: 'SCREEN', blob: screenBlob },
       ];
 
-      // Upload each recording and persist its verified metadata before
-      // submitting the interview itself.
       for (const recording of recordings) {
         const { type, blob } = recording;
 
@@ -828,7 +819,6 @@ const InterviewRoom = () => {
     <WorkerLayout>
       <div className="min-h-screen bg-slate-50 px-4 py-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl space-y-6">
-          {/* Header */}
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <button
@@ -860,7 +850,6 @@ const InterviewRoom = () => {
             </div>
           </div>
 
-          {/* Progress */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -905,11 +894,9 @@ const InterviewRoom = () => {
             </div>
           </section>
 
-          {/* Main content */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
             <main className="min-w-0 space-y-5">
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-                {/* Question heading */}
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <span className="rounded-lg bg-blue-50 p-2 text-blue-600">
@@ -942,7 +929,6 @@ const InterviewRoom = () => {
                   </div>
                 </div>
 
-                {/* Question text */}
                 <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-5">
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
@@ -975,7 +961,6 @@ const InterviewRoom = () => {
                 <div className="mt-7 border-t border-slate-100 pt-6">
                   {isCodingQuestion ? (
                     <div className="space-y-6">
-                      {/* Code editor */}
                       <div className="space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
@@ -1022,7 +1007,6 @@ const InterviewRoom = () => {
                         </p>
                       </div>
 
-                      {/* Coding explanation */}
                       <div className="space-y-4 border-t border-slate-100 pt-5">
                         <div>
                           <h4 className="font-semibold text-slate-800">2. Explain your approach</h4>
@@ -1080,7 +1064,6 @@ const InterviewRoom = () => {
                   </div>
                 )}
 
-                {/* Navigation */}
                 <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
                   <button
                     type="button"
@@ -1117,9 +1100,7 @@ const InterviewRoom = () => {
               </section>
             </main>
 
-            {/* Right sidebar */}
             <aside className="space-y-5">
-              {/* Camera and screen-sharing previews */}
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="font-semibold text-slate-900">Interview monitoring</h3>
 
@@ -1233,7 +1214,6 @@ const InterviewRoom = () => {
                 </div>
               </section>
 
-              {/* Question overview */}
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="font-semibold text-slate-900">Question overview</h3>
 
@@ -1281,7 +1261,6 @@ const InterviewRoom = () => {
                 </div>
               </section>
 
-              {/* Answer progress */}
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="font-semibold text-slate-900">Answer progress</h3>
 
@@ -1308,7 +1287,6 @@ const InterviewRoom = () => {
                 </p>
               </section>
 
-              {/* Integrity */}
               <section className="rounded-2xl border border-blue-100 bg-blue-50 p-5">
                 <div className="flex items-center gap-2 text-blue-700">
                   <ShieldCheck size={19} />
@@ -1338,7 +1316,6 @@ const InterviewRoom = () => {
         </div>
       </div>
 
-      {/* Submit confirmation */}
       {showSubmitModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
@@ -1429,7 +1406,6 @@ const InterviewRoom = () => {
         </div>
       )}
 
-      {/* Successful submission */}
       {showSuccessModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-7 text-center shadow-2xl">

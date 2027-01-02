@@ -247,7 +247,7 @@ const WorkerProfilePage = () => {
 
       setErrors({});
     } catch (error) {
-      console.error('Failed to save worker profile:', error);
+      console.error('Failed to save candidate profile:', error);
 
       setError('Unable to save your profile. Please check your details and try again.');
     } finally {
@@ -280,7 +280,7 @@ const WorkerProfilePage = () => {
     }
 
     if (!profile) {
-      setError('Please create your worker profile first.');
+      setError('Please create your candidate profile first.');
       event.target.value = '';
       return;
     }
@@ -473,7 +473,6 @@ const WorkerProfilePage = () => {
               )}
             </div>
 
-            {/* Professional Title */}
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">
                 Professional Title *
@@ -494,7 +493,6 @@ const WorkerProfilePage = () => {
               )}
             </div>
 
-            {/* Skills */}
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">Skills</label>
 
@@ -510,7 +508,6 @@ const WorkerProfilePage = () => {
               <p className="mt-1 text-xs text-slate-400">Separate each skill with a comma.</p>
             </div>
 
-            {/* Experience and Location */}
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
                 <label className="mb-2 block text-sm font-medium text-slate-700">
@@ -549,7 +546,6 @@ const WorkerProfilePage = () => {
               </div>
             </div>
 
-            {/* Education */}
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">Education *</label>
 
@@ -566,7 +562,6 @@ const WorkerProfilePage = () => {
               )}
             </div>
 
-            {/* About Me */}
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">About Me *</label>
 
@@ -584,7 +579,6 @@ const WorkerProfilePage = () => {
               )}
             </div>
 
-            {/* Form Actions */}
             <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">
               {!isNewProfile && (
                 <button
@@ -615,7 +609,6 @@ const WorkerProfilePage = () => {
           </form>
         )}
 
-        {/* Resume Section */}
         {profile && (
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center gap-3">

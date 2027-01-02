@@ -449,7 +449,6 @@ const MyApplications = () => {
                               : 'Message Recruiter'}
                           </button>
 
-                          {/* Available for selected and rejected applications too */}
                           {application.status !== 'WITHDRAWN' && (
                             <button
                               type="button"

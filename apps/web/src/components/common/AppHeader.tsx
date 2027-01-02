@@ -10,7 +10,7 @@ type UserRole = 'WORKER' | 'RECRUITER' | 'ADMIN';
 
 const roleConfig = {
   WORKER: {
-    label: 'Worker',
+    label: 'Candidate',
     dashboard: '/worker/dashboard',
     nav: [
       { label: 'Dashboard', path: '/worker/dashboard' },
